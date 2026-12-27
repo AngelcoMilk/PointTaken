@@ -1,66 +1,47 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <LangVersion>latest</LangVersion>
     <AssemblyName>REPO_Active</AssemblyName>
-    <Version>5.2.3</Version>
-    <Nullable>enable</Nullable>
+    <PackageManifest>$(MSBuildThisFileDirectory)..\..\manifest.json</PackageManifest>
+    <PackageVersionText>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(PackageManifest)')), '&quot;version_number&quot;\s*:\s*&quot;([0-9]+\.[0-9]+\.[0-9]+)&quot;').Groups[1].Value)</PackageVersionText>
+    <Version>$(PackageVersionText)</Version>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="BepInEx.Core" Version="5.4.21" />
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Unity.Analyzers" Version="1.28.0" PrivateAssets="all" />
   </ItemGroup>
 
-  <!-- You can override these with /p:UnityManagedPath=... and /p:BepInExCorePath=... -->
-  <PropertyGroup>
-    <UnityManagedPath Condition="'$(UnityManagedPath)' == '' And Exists('D:\SteamLibrary\steamapps\common\REPO\REPO_Data\Managed')">D:\SteamLibrary\steamapps\common\REPO\REPO_Data\Managed</UnityManagedPath>
-    <UnityManagedPath Condition="'$(UnityManagedPath)' == '' And Exists('C:\Program Files (x86)\Steam\steamapps\common\REPO\REPO_Data\Managed')">C:\Program Files (x86)\Steam\steamapps\common\REPO\REPO_Data\Managed</UnityManagedPath>
-    <UnityManagedPath Condition="'$(UnityManagedPath)' == ''">C:\Program Files (x86)\Steam\steamapps\common\REPO\REPO_Data\Managed</UnityManagedPath>
-    <BepInExCorePath Condition="'$(BepInExCorePath)' == '' And Exists('$(APPDATA)\r2modmanPlus-local\REPO\profiles\RP\BepInEx\core')">$(APPDATA)\r2modmanPlus-local\REPO\profiles\RP\BepInEx\core</BepInExCorePath>
-  </PropertyGroup>
-
   <ItemGroup>
-    <Reference Include="Assembly-CSharp">
+    <!-- 仅在 obj 中生成编译引用。游戏文件不随插件分发。 -->
+    <Reference Include="Assembly-CSharp" Publicize="true">
       <HintPath>$(UnityManagedPath)\Assembly-CSharp.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="PhotonUnityNetworking">
-      <HintPath>$(UnityManagedPath)\PhotonUnityNetworking.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="PhotonRealtime">
-      <HintPath>$(UnityManagedPath)\PhotonRealtime.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Photon3Unity3D">
-      <HintPath>$(UnityManagedPath)\Photon3Unity3D.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="0Harmony" Condition="'$(BepInExCorePath)' != ''">
-      <HintPath>$(BepInExCorePath)\0Harmony.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine">
-      <HintPath>$(UnityManagedPath)\UnityEngine.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(UnityManagedPath)\UnityEngine.CoreModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.InputLegacyModule">
-      <HintPath>$(UnityManagedPath)\UnityEngine.InputLegacyModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.PhysicsModule">
-      <HintPath>$(UnityManagedPath)\UnityEngine.PhysicsModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.AIModule">
-      <HintPath>$(UnityManagedPath)\UnityEngine.AIModule.dll</HintPath>
+    <Reference Include="UnityEngine;UnityEngine.CoreModule;UnityEngine.InputLegacyModule;UnityEngine.AIModule;PhotonUnityNetworking">
+      <HintPath>$(UnityManagedPath)\%(Identity).dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
 
+  <!-- The package manifest owns the version used by both the assembly and BepInPlugin. -->
+  <Target Name="GeneratePluginVersion" BeforeTargets="CoreCompile">
+    <Error Condition="'$(PackageVersionText)' == '' Or '$(Version)' != '$(PackageVersionText)'"
+           Text="Expected a matching major.minor.patch version in manifest.json." />
+    <WriteLinesToFile File="$(IntermediateOutputPath)PluginVersion.g.cs" Overwrite="true"
+        WriteOnlyWhenDifferent="true"
+        Lines="namespace REPO_Active { internal static class BuildInfo { internal const string Version = &quot;$(Version)&quot;%3B } }" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)PluginVersion.g.cs" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CheckGameReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(UnityManagedPath)\Assembly-CSharp.dll')"
+           Text="Set UnityManagedPath to REPO_Data\Managed in REPO_Active.local.props or with -p:UnityManagedPath=..." />
+  </Target>
 </Project>

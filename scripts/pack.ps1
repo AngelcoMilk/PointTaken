@@ -1,117 +1,66 @@
 param(
     [ValidateSet("test", "release")]
     [string]$Variant = "test",
+    [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
     [string]$ProjectPath = ".\src\REPO_Active\REPO_Active.csproj",
-    [string]$OutputZip = ""
+    [string]$OutputZip = "",
+    [switch]$NoBuild
 )
 
 $ErrorActionPreference = "Stop"
-
 $repoRoot = Split-Path -Parent $PSScriptRoot
-Set-Location $repoRoot
-
-if ([string]::IsNullOrWhiteSpace($OutputZip)) {
-    $OutputZip = ".\REPO_Active_${Variant}_r2modman.zip"
-}
-
-$staging = Join-Path $repoRoot "dist\package_$Variant"
-$pluginOutDir = Join-Path $repoRoot "src\REPO_Active\bin\$Configuration\netstandard2.1"
-$pluginDll = Join-Path $pluginOutDir "REPO_Active.dll"
-$readme = Join-Path $repoRoot "README.md"
 $manifest = Join-Path $repoRoot "manifest.json"
-$icon = Join-Path $repoRoot "icon.png"
+$meta = Get-Content -LiteralPath $manifest -Encoding UTF8 -Raw | ConvertFrom-Json
+if (!$meta.website_url -or !$meta.website_url.StartsWith("https://")) { throw "Invalid website_url" }
+if (![System.IO.Path]::IsPathRooted($ProjectPath)) { $ProjectPath = Join-Path $repoRoot $ProjectPath }
+if (!$NoBuild) { & "$PSScriptRoot\build.ps1" -Configuration $Configuration -ProjectPath $ProjectPath }
 
-# Version consistency check: manifest.json vs Plugin.cs
-$pluginCs = Join-Path $repoRoot "src\REPO_Active\Plugin.cs"
-$manifestObj = Get-Content $manifest -Raw | ConvertFrom-Json
-$manifestVersion = [string]$manifestObj.version_number
-$pluginText = Get-Content $pluginCs -Raw
-$pluginMatch = [regex]::Match($pluginText, 'public\s+const\s+string\s+PluginVersion\s*=\s*"([^"]+)"\s*;')
-if (-not $pluginMatch.Success) {
-    throw "Cannot read PluginVersion from $pluginCs"
+$assembly = [System.IO.Path]::GetFileNameWithoutExtension($ProjectPath)
+$dll = Join-Path (Split-Path -Parent $ProjectPath) "bin\$Configuration\netstandard2.1\$assembly.dll"
+$version = [System.Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString(3)
+if ($version -ne $meta.version_number) { throw "Version mismatch between the DLL and manifest.json." }
+if ([string]::IsNullOrWhiteSpace($OutputZip)) { $OutputZip = "$($meta.name)_$($Variant)_r2modman.zip" }
+if (![System.IO.Path]::IsPathRooted($OutputZip)) { $OutputZip = Join-Path $repoRoot $OutputZip }
+if ([System.IO.Path]::GetExtension($OutputZip) -ne ".zip") { throw "OutputZip must end in .zip" }
+$directory = Split-Path -Parent $OutputZip
+[System.IO.Directory]::CreateDirectory($directory) | Out-Null
+$files = [ordered]@{
+    "BepInEx/plugins/$assembly/$assembly.dll" = $dll
+    "manifest.json" = $manifest
+    "README.md" = Join-Path $repoRoot "README.md"
+    "icon.png" = Join-Path $repoRoot "icon.png"
 }
-$pluginVersion = $pluginMatch.Groups[1].Value
-if ($manifestVersion -ne $pluginVersion) {
-    throw "Version mismatch: manifest.json=$manifestVersion, Plugin.cs=$pluginVersion"
-}
-Write-Host "[PACK] version check ok: $pluginVersion"
-
-# Manifest website_url check
-$websiteUrl = [string]$manifestObj.website_url
-if ([string]::IsNullOrWhiteSpace($websiteUrl) -or -not $websiteUrl.StartsWith("https://")) {
-    throw "Invalid website_url in manifest.json: '$websiteUrl' (must be non-empty https URL)"
-}
-Write-Host "[PACK] website check ok: $websiteUrl"
-Write-Host "[PACK] variant=$Variant"
-
-Write-Host "[PACK] build start"
-$buildArgs = @($ProjectPath, "-c", $Configuration)
-dotnet build @buildArgs | Out-Host
-if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE" }
-
-if (!(Test-Path $pluginDll)) {
-    throw "Build output not found: $pluginDll"
-}
-$pluginHash = (Get-FileHash -Path $pluginDll -Algorithm SHA256).Hash
-Write-Host "[PACK] dll sha256: $pluginHash"
-if (Test-Path $staging) {
-    Remove-Item $staging -Recurse -Force
-}
-
-New-Item -ItemType Directory -Force -Path (Join-Path $staging "BepInEx\plugins\REPO_Active") | Out-Null
-
-Copy-Item $pluginDll (Join-Path $staging "BepInEx\plugins\REPO_Active\REPO_Active.dll") -Force
-Copy-Item $manifest (Join-Path $staging "manifest.json") -Force
-Copy-Item $readme (Join-Path $staging "README.md") -Force
-Copy-Item $icon (Join-Path $staging "icon.png") -Force
-
-# README BOM check (must be UTF-8 without BOM)
-$bytes = [System.IO.File]::ReadAllBytes((Join-Path $staging "README.md"))
+$bytes = [System.IO.File]::ReadAllBytes($files['README.md'])
 if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-    throw "README.md in package has UTF-8 BOM. Re-save without BOM before packaging."
+    throw "README.md contains a UTF-8 BOM."
 }
 
-# Staging consistency checks
-$stagedDll = Join-Path $staging "BepInEx\plugins\REPO_Active\REPO_Active.dll"
-$stagedHash = (Get-FileHash -Path $stagedDll -Algorithm SHA256).Hash
-if ($stagedHash -ne $pluginHash) {
-    throw "Staged DLL hash mismatch: build=$pluginHash staged=$stagedHash"
-}
+# Build beside the output, then replace the previous archive only after verifying every entry.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$temp = Join-Path $directory ([System.IO.Path]::GetRandomFileName() + ".zip")
+try {
+    $archive = [System.IO.Compression.ZipFile]::Open($temp, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($entry in $files.GetEnumerator()) {
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $entry.Value, $entry.Key) | Out-Null
+        }
+    } finally { $archive.Dispose() }
 
-$stagedManifestObj = Get-Content (Join-Path $staging "manifest.json") -Raw | ConvertFrom-Json
-$stagedVersion = [string]$stagedManifestObj.version_number
-if ($stagedVersion -ne $pluginVersion) {
-    throw "Staged manifest version mismatch: staged=$stagedVersion expected=$pluginVersion"
+    $archive = [System.IO.Compression.ZipFile]::OpenRead($temp)
+    try {
+        if ($archive.Entries.Count -ne $files.Count) { throw "Unexpected ZIP entry count." }
+        foreach ($entry in $files.GetEnumerator()) {
+            $stream = $archive.GetEntry($entry.Key).Open()
+            try { $hash = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
+            finally { $stream.Dispose() }
+            if ($hash -ne (Get-FileHash -LiteralPath $entry.Value -Algorithm SHA256).Hash) {
+                throw "ZIP verification failed for $($entry.Key)"
+            }
+        }
+    } finally { $archive.Dispose() }
+    Move-Item -LiteralPath $temp -Destination $OutputZip -Force
+    Write-Host "[PACK] $assembly $version ($Variant) -> $OutputZip"
+} finally {
+    if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp }
 }
-Write-Host "[PACK] staging checks ok"
-
-$packFiles = @(
-    (Join-Path $staging "BepInEx\plugins\REPO_Active\REPO_Active.dll"),
-    (Join-Path $staging "manifest.json"),
-    (Join-Path $staging "README.md"),
-    (Join-Path $staging "icon.png")
-)
-Write-Host "[PACK] staged file list:"
-foreach ($f in $packFiles) {
-    if (!(Test-Path $f)) { throw "Missing staged file: $f" }
-    $it = Get-Item $f
-    Write-Host ("[PACK] - {0} ({1} bytes)" -f $it.FullName.Substring($staging.Length + 1), $it.Length)
-}
-
-if (Test-Path $OutputZip) {
-    Remove-Item $OutputZip -Force
-}
-
-Compress-Archive -Path (Join-Path $staging "*") -DestinationPath $OutputZip -CompressionLevel Optimal
-
-if (!(Test-Path $OutputZip)) {
-    throw "Output zip missing: $OutputZip"
-}
-$zipItem = Get-Item $OutputZip
-if ($zipItem.Length -le 0) {
-    throw "Output zip is empty: $OutputZip"
-}
-Write-Host "[PACK] zip checks ok size=$($zipItem.Length)"
-
-Write-Host "[PACK] done -> $OutputZip"

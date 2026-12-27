@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!-- 运行生产的配置、规划和调度代码。Unity 与游戏的运行时行为由测试替身提供。 -->
+  <ItemGroup>
+    <Compile Include="..\..\src\REPO_Active\Config\**\*.cs" LinkBase="Linked\Config" />
+    <Compile Include="..\..\src\REPO_Active\Domain\**\*.cs" LinkBase="Linked\Domain" />
+    <Compile Include="..\..\src\REPO_Active\Game\**\*.cs" LinkBase="Linked\Game" />
+    <Compile Include="..\..\src\REPO_Active\Runtime\**\*.cs" LinkBase="Linked\Runtime" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
+    <PackageReference Include="NUnit" Version="4.6.1" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- 只读检查实际插件的 IL，不在测试进程中加载游戏逻辑。 -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\REPO_Active\REPO_Active.csproj"
+                      ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <None Include="..\..\src\REPO_Active\bin\$(Configuration)\netstandard2.1\REPO_Active.dll"
+          Link="REPO_Active.dll" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>UnityManagedPath</_Parameter1>
+      <_Parameter2>$(UnityManagedPath)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <!-- 真实 BepInEx 读取配置需要 Unity 程序集。别名避免和测试替身冲突。 -->
+  <ItemGroup>
+    <Reference Include="UnityEngine;UnityEngine.CoreModule">
+      <HintPath>$(UnityManagedPath)\%(Identity).dll</HintPath>
+      <Aliases>EngineForBepInEx</Aliases>
+      <Private>true</Private>
+    </Reference>
+    <None Include="$(UnityManagedPath)\netstandard.dll" Link="netstandard.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="CopyTestHostDependencies" AfterTargets="SkipBepinRefs">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Include="@(RuntimeCopyLocalItems)"
+          Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'BepInEx.BaseLib' Or '%(RuntimeCopyLocalItems.NuGetPackageId)' == 'HarmonyX' Or '%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Mono.Cecil'" />
+    </ItemGroup>
+  </Target>
+</Project>
