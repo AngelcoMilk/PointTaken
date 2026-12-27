@@ -13,12 +13,18 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $manifest = Join-Path $repoRoot "manifest.json"
 $meta = Get-Content -LiteralPath $manifest -Encoding UTF8 -Raw | ConvertFrom-Json
 if (!$meta.website_url -or !$meta.website_url.StartsWith("https://")) { throw "Invalid website_url" }
+if ($meta.name -cnotmatch '^[A-Za-z0-9_]{1,128}$') { throw "Invalid package name." }
+if ([string]::IsNullOrWhiteSpace($meta.description) -or $meta.description.Length -gt 250) {
+    throw "Expected a package description of 1 to 250 characters."
+}
 if (![System.IO.Path]::IsPathRooted($ProjectPath)) { $ProjectPath = Join-Path $repoRoot $ProjectPath }
 if (!$NoBuild) { & "$PSScriptRoot\build.ps1" -Configuration $Configuration -ProjectPath $ProjectPath }
 
-$assembly = [System.IO.Path]::GetFileNameWithoutExtension($ProjectPath)
+$assembly = $meta.name
 $dll = Join-Path (Split-Path -Parent $ProjectPath) "bin\$Configuration\netstandard2.1\$assembly.dll"
-$version = [System.Reflection.AssemblyName]::GetAssemblyName($dll).Version.ToString(3)
+$identity = [System.Reflection.AssemblyName]::GetAssemblyName($dll)
+if ($identity.Name -cne $assembly) { throw "Name mismatch between the DLL and manifest.json." }
+$version = $identity.Version.ToString(3)
 if ($version -ne $meta.version_number) { throw "Version mismatch between the DLL and manifest.json." }
 if ([string]::IsNullOrWhiteSpace($OutputZip)) { $OutputZip = "$($meta.name)_$($Variant)_r2modman.zip" }
 if (![System.IO.Path]::IsPathRooted($OutputZip)) { $OutputZip = Join-Path $repoRoot $OutputZip }
@@ -29,11 +35,15 @@ $files = [ordered]@{
     "BepInEx/plugins/$assembly/$assembly.dll" = $dll
     "manifest.json" = $manifest
     "README.md" = Join-Path $repoRoot "README.md"
+    "CHANGELOG.md" = Join-Path $repoRoot "CHANGELOG.md"
     "icon.png" = Join-Path $repoRoot "icon.png"
 }
-$bytes = [System.IO.File]::ReadAllBytes($files['README.md'])
-if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
-    throw "README.md contains a UTF-8 BOM."
+$utf8 = [System.Text.UTF8Encoding]::new($false, $true)
+foreach ($name in 'README.md','CHANGELOG.md') {
+    $content = $utf8.GetString([System.IO.File]::ReadAllBytes($files[$name]))
+    if ([string]::IsNullOrWhiteSpace($content) -or $content[0] -eq [char]0xFEFF) {
+        throw "$name must be non-empty UTF-8 without a BOM."
+    }
 }
 
 # Build beside the output, then replace the previous archive only after verifying every entry.

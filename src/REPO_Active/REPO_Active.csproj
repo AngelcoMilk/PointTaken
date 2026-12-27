@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <AssemblyName>REPO_Active</AssemblyName>
+    <AssemblyName>PointTaken</AssemblyName>
+    <Authors>AngelcoMilk</Authors>
+    <Description>Remote extraction point activation and route planning for R.E.P.O.</Description>
+    <RepositoryUrl>https://github.com/AngelcoMilk/PointTaken</RepositoryUrl>
     <PackageManifest>$(MSBuildThisFileDirectory)..\..\manifest.json</PackageManifest>
     <PackageVersionText>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(PackageManifest)')), '&quot;version_number&quot;\s*:\s*&quot;([0-9]+\.[0-9]+\.[0-9]+)&quot;').Groups[1].Value)</PackageVersionText>
     <Version>$(PackageVersionText)</Version>

@@ -23,8 +23,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\REPO_Active\REPO_Active.csproj"
                       ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
-    <None Include="..\..\src\REPO_Active\bin\$(Configuration)\netstandard2.1\REPO_Active.dll"
-          Link="REPO_Active.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\README.md" Link="README.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\REPO_Active\bin\$(Configuration)\netstandard2.1\PointTaken.dll"
+          Link="PointTaken.dll" CopyToOutputDirectory="PreserveNewest" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>UnityManagedPath</_Parameter1>
       <_Parameter2>$(UnityManagedPath)</_Parameter2>

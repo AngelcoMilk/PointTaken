@@ -14,22 +14,19 @@ namespace REPO_Active.Tests
         private static string Managed => typeof(PluginContractTests).Assembly
             .GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "UnityManagedPath").Value!;
 
-        private static AssemblyDefinition ReadPlugin()
-        {
-            return AssemblyDefinition.ReadAssembly(Path.Combine(
-                TestContext.CurrentContext.TestDirectory, "REPO_Active.dll"));
-        }
+        private static string PluginPath => Path.Combine(TestContext.CurrentContext.TestDirectory, "PointTaken.dll");
 
         [Test]
         public void PluginIdentityAndRuntimeReferencesStayCompatible()
         {
-            using var plugin = ReadPlugin();
+            using var plugin = AssemblyDefinition.ReadAssembly(PluginPath);
+            Assert.That(plugin.Name.Name, Is.EqualTo("PointTaken"));
             var root = plugin.MainModule.GetType("REPO_Active.Plugin");
             Assert.That(root.BaseType.FullName, Is.EqualTo("BepInEx.BaseUnityPlugin"));
             var info = root.CustomAttributes.Single(a => a.AttributeType.FullName == "BepInEx.BepInPlugin");
             Assert.That(info.ConstructorArguments.Select(arg => arg.Value), Is.EqualTo(new object[]
             {
-                "angelcomilk.repo_active", "REPO_Active", plugin.Name.Version.ToString(3)
+                "angelcomilk.repo_active", plugin.Name.Name, plugin.Name.Version.ToString(3)
             }));
             Assert.That(plugin.CustomAttributes.Any(a =>
                 a.AttributeType.Name == "IgnoresAccessChecksToAttribute" &&
@@ -44,8 +41,7 @@ namespace REPO_Active.Tests
         {
             using var resolver = new DefaultAssemblyResolver();
             resolver.AddSearchDirectory(Managed);
-            using var plugin = AssemblyDefinition.ReadAssembly(
-                Path.Combine(TestContext.CurrentContext.TestDirectory, "REPO_Active.dll"),
+            using var plugin = AssemblyDefinition.ReadAssembly(PluginPath,
                 new ReaderParameters { AssemblyResolver = resolver });
             int clicks = 0;
             var instructions = from type in plugin.MainModule.GetTypes()

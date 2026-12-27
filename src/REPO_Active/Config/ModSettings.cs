@@ -35,12 +35,17 @@ namespace REPO_Active.Config
                 string name = NormalizeKey(current.Length != 0 ? current : shortcut.Length != 0 ? shortcut : legacy);
 
                 _mode = file.Bind("Planning", "Mode", PlanningMode.Classic,
-                    "Classic keeps the shortest route. Adaptive is experimental. Adaptive auto activation runs on the host or in single player. Clients can still use the hotkey.");
-                _auto = file.Bind("Auto", "AutoActivate", false, "Auto activate when idle.");
+                    "Classic plans a short route home. Adaptive also considers team deliveries (experimental).\n" +
+                    "Classic 优先减少绕路。Adaptive 还会考虑队友和货物的动向（实验性）。");
+                _auto = file.Bind("Auto", "AutoActivate", false,
+                    "Start automatic requests 30 seconds after level generation. Adaptive auto requires the host or single player.\n" +
+                    "关卡生成 30 秒后允许自动开点。Adaptive 仅限单人或房主自动开点。");
                 _discoverAll = file.Bind("Discovery", "DiscoverAllPoints", false,
-                    "If true, treat all extraction points as discovered.");
+                    "Allow all extraction points. When off, approach within 20 m to discover each point.\n" +
+                    "开启后可选择全图提取点。关闭时需靠近至 20 米内才能发现。");
                 _key = file.Bind(KeySection, KeyName, DefaultKey, new ConfigDescription(
-                    "Press to activate next extraction point.", new AcceptableValueList<string>(Keys)));
+                    "Request the next planned extraction point, even in auto mode. Set to None to disable the hotkey.\n" +
+                    "手动激活规划中的下一站。自动模式下也可使用，选 None 关闭快捷键。", new AcceptableValueList<string>(Keys)));
                 _key.Value = name;
 
                 bool migrated = shortcut.Length != 0 || legacy.Length != 0 ||

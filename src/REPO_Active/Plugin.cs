@@ -10,8 +10,9 @@ namespace REPO_Active
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
     public sealed class Plugin : BaseUnityPlugin
     {
+        // Keep existing BepInEx profiles and dependencies on the same plugin ID.
         public const string PluginGuid = "angelcomilk.repo_active";
-        public const string PluginName = "REPO_Active";
+        public const string PluginName = "PointTaken";
         public const string PluginVersion = BuildInfo.Version;
 
         private ExtractionRuntime _runtime = null!;

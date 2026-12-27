@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using BepInEx.Configuration;
 using NUnit.Framework;
 using REPO_Active.Config;
@@ -25,6 +27,28 @@ namespace REPO_Active.Tests
         public void RemoveProfile() => Directory.Delete(_directory, true);
 
         private ModSettings Load() => new ModSettings(new ConfigFile(_path, false), message => Assert.Fail(message));
+
+        [Test]
+        public void BothReadmeExamplesMatchTheGeneratedDefaultConfig()
+        {
+            Load();
+            var generated = File.ReadAllText(_path);
+            var readme = File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "README.md"));
+            var examples = Regex.Matches(readme, @"(?ms)^```ini\r?\n(.*?)^```\r?$");
+            Assert.That(examples, Has.Count.EqualTo(2));
+            foreach (Match example in examples)
+                Assert.That(Entries(example.Groups[1].Value), Is.EquivalentTo(Entries(generated)));
+        }
+
+        private static IEnumerable<string> Entries(string ini)
+        {
+            string section = string.Empty;
+            foreach (var line in ini.Split('\n').Select(s => s.Trim()))
+            {
+                if (line.StartsWith("[")) section = line;
+                else if (line.Length > 0 && !line.StartsWith("#")) yield return section + " " + line;
+            }
+        }
 
         [Test]
         public void DefaultsAndBindingsAreStableAndLive()

@@ -4,4 +4,4 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-& "$PSScriptRoot\dotnet.ps1" test (Join-Path $PSScriptRoot "..\REPO_Active.sln") -c $Configuration --nologo
+& "$PSScriptRoot\dotnet.ps1" test (Join-Path $PSScriptRoot "..\PointTaken.sln") -c $Configuration --nologo
