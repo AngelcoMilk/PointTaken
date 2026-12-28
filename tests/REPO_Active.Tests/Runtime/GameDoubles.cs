@@ -1,3 +1,6 @@
+extern alias EngineForBepInEx;
+global using KeyCode = EngineForBepInEx::UnityEngine.KeyCode;
+
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -26,7 +29,7 @@ internal sealed class RoundDirector : UnityEngine.Object
     public bool extractionPointsFetched = true;
     public int extractionPoints = 3;
     public int haulGoal = 30000;
-    public int extractionPointSurplus = 0;
+    public int extractionPointsCompleted;
     public readonly List<PhysGrabObject> physGrabObjects = new List<PhysGrabObject>();
 }
 
@@ -68,13 +71,25 @@ internal sealed class RunManager : UnityEngine.Object
     public static RunManager instance = null!;
 }
 
-internal enum MenuPageIndex { Escape }
+internal sealed class MenuPage : UnityEngine.Object
+{
+    internal enum PageState { Opening, Active, Closing, Inactive, Activating, Closed }
+    public PageState currentPageState = PageState.Active;
+    public bool isActiveAndEnabled = true;
+}
+
+internal enum InputKey { Chat, Menu }
+
+internal sealed class InputManager : UnityEngine.Object
+{
+    public static InputManager instance = new InputManager();
+    public InputKey? Pressed;
+}
 
 internal sealed class MenuManager : UnityEngine.Object
 {
     public static MenuManager instance = null!;
-    public bool Paused;
-    public bool PageCheck(MenuPageIndex index) => Paused;
+    public readonly List<MenuPage> allPages = new List<MenuPage>();
 }
 
 internal static class SemiFunc
@@ -85,19 +100,22 @@ internal static class SemiFunc
     public static bool IsMasterClientOrSingleplayer() => Host;
     public static bool RunIsLevel(Level level) => InLevel;
     public static bool NoTextInputsActive() => !InChat;
+    public static bool InputDown(InputKey key) => InputManager.instance.Pressed == key;
 }
 
 namespace UnityEngine
 {
-    internal enum FindObjectsSortMode { None }
+    internal static class Input
+    {
+        internal static KeyCode Down;
+        internal static bool GetKeyDown(KeyCode key) => Down == key;
+    }
 
     internal class Object
     {
         private static int _next;
         private readonly int _id = ++_next;
         public virtual int GetInstanceID() => _id;
-        public static T[] FindObjectsByType<T>(FindObjectsSortMode mode) =>
-            ValuableDirector.instance.valuableList.ToArray() as T[] ?? Array.Empty<T>();
         public bool Destroyed;
         public static implicit operator bool(Object? value) => value != null && !value.Destroyed;
     }

@@ -1,70 +1,28 @@
-# PointTaken 更新日志 / Changelog
+## 6.0.0
 
-## PointTaken · 开发中 / Unreleased
+适配 R.E.P.O. v0.5.4，正式以 **PointTaken** 发布（原 REPO_Active 更名并整体重写后的首个版本）。
 
-**PointTaken 是 AngelcoMilk 的 [REPO_Active](https://thunderstore.io/c/repo/p/AngelcoMilk/REPO_Active/) 改名并重写后的版本。** 原 GitHub 仓库 `AngelcoMilk/REPO_Active` 已原地更名为 [AngelcoMilk/PointTaken](https://github.com/AngelcoMilk/PointTaken)，早期提交和版本记录都保留在这里。下列改动属于开发中的 PointTaken，旧版下载页仍提供 REPO_Active。
+> **[REPO_Active](https://thunderstore.io/c/repo/p/AngelcoMilk/REPO_Active/) 已弃用，后续只维护 PointTaken。** 老玩家可以直接迁移：先备份配置、停用旧包后安装 PointTaken，原有的快捷键、自动开点和全图发现设置会自动保留并迁移。
 
-### 给老玩家
+### 新增
 
-先备份 `BepInEx/config/angelcomilk.repo_active.cfg`，再停用旧包或移除手动安装的 `REPO_Active.dll`。新文件名是 `PointTaken.dll`，插件标识仍为 `angelcomilk.repo_active`，同一个配置档里只启用一份。
+- **团队规划（实验性）。** 可在设置中切换为 `Adaptive`（中文界面为 `团队规划（实验性）`），综合考虑队友位置、大车 / 小车 / 手持货物与钱袋的搬运方向和货值、本关进度以及携带死亡头颅前往复活的动向来选点，同样把回程最短的一站留到最后。手动按 `F3` 优先考虑步行约 5 米内的站点或当前送货目标，靠近保留末站时会等待以免误开远点；自动开点仅在单人或房主端生效（房主倒地后仍可继续观察存活队友）。
+- **游戏内配置菜单与中英双语。** 接入 [REPOConfig](https://thunderstore.io/c/repo/p/REPOModding/REPOConfig/)，游戏内即可切换规划模式、开关自动开点与全图发现并直接录入快捷键，改键时按 `Delete` 可解绑为 `None`。配置语言默认中文，可在「语言 / Language」分组切换为英文（重启生效）。
 
-原有自动开点、发现范围开关和快捷键设置都可以继续使用。新增的规划选项默认是 `Classic`。迁移早期组合键时只保留第一个支持的按键，找不到有效按键时恢复 `F3`。
+### 改进
 
-### 开点顺序
+- **首站交由原版，之后自动接手。** 移除旧版开局 30 秒等待机制；第一站照常由游戏开启，之后每站结算并解锁时，自动开点（全新安装默认开启）或手动按 `F3` 即可远程开启下一站。
+- **按当前位置与实际可走路径重新规划。** 经典规划（默认）根据当前玩家位置与关卡实际可走路径计算总路程，始终把离出生点最近的剩余提取点留到最后。如果队友提前完成了原定末站，下一次开点会从剩余点里重新挑选回程最短的一站作为末站并重排路线。
+- **避免重复开点与误触发。** 发出请求后等待游戏确认（最长 2 秒），等待期间、提取点正在使用或结算中、或切换设置都不会重复请求；打开菜单或聊天框时暂停响应。联机时经典规划客户端自动开点会在解锁后先等约 1 秒，优先接收房主同步。
+- **全图发现默认开启，且支持随时切回近距探索。** 全新安装默认开启全图发现；关闭后恢复为靠近提取点 20 米内发现的规则，此前仅靠全图开关可见的站点不会被永久记为已探索。
 
-- **把离家最近的一站留到最后。** 依据提取点走回出生点的路线长短选择末站。队友提前完成了这一站，就从剩余点位中重新选。
-- **从当前位置接着算。** 例如队友在西边交完货，你已经把车推到东边，经典模式会从你现在的位置重新排，减少折返。
-- **按键和自动开点共用同一套检查。** 有站点正在使用、切换状态或等待游戏确认时，先等这一轮处理完。开启自动模式后仍能用快捷键。
-- **保留探索玩法。** 默认只开启走近发现过的点。房主会考虑存活队友的位置。开启全图候选后再关闭，先前仅靠开关加入的点不会永久算作已探索。
+### 安装与依赖
 
-### 可选的团队规划
+- **依赖更新。** 依赖项为 [BepInEx-BepInExPack-5.4.2305](https://thunderstore.io/c/repo/p/BepInEx/BepInExPack/)、[REPOModding-REPOConfig-1.4.0](https://thunderstore.io/c/repo/p/REPOModding/REPOConfig/) 和 [REPOModding-MenuLib-2.7.0](https://thunderstore.io/c/repo/p/REPOModding/MenuLib/)（MenuLib 也是 REPOConfig 所需的依赖，已装有该版本无需重复安装）。用模组管理器安装会自动处理，手动安装请同步更新。
+- **从 REPO_Active 迁移。** 升级前建议先备份 `BepInEx/config/angelcomilk.repo_active.cfg`，再停用旧包或移除手动安装的 `REPO_Active.dll`。新文件名为 `PointTaken.dll`，与旧版共用插件标识 `angelcomilk.repo_active`，**同一配置档只启用一个版本**。
+- **旧配置自动备份与继承。** 首次迁移旧配置键时会自动在配置目录生成 `.bak.*` 备份，保留原有设置；早期组合键保留第一个受支持的主键，没有可用按键时恢复为 `F3`。
 
-- `Mode = Adaptive` 启用实验性规划。它会考虑分头搬运的队员、大小推车、手持货物、附近已知贵重物的价值和交货进度。同一站的多辆车可以一起凑足目标金额。
-- 团队规划可以只用快捷键。启用自动激活时，只有单人或房主端会自动请求。必要数据缺失时暂停自动请求，快捷键可回退到经典规划。
-- 想切回经典路线，改回 `Mode = Classic` 即可。自动激活和发现设置保持独立。
+### 说明
 
-### 后续计划
-
-1. **实机联机回归。** 重点验证队友抢先开点、房主死亡、分队送货、钱袋转运和跨关卡重置。
-2. **根据实际路线调校实验模式。** 对比相同场景下的绕路距离、开点等待时间和误开次数。保留经典模式作为默认选项。
-3. **按需要搭建独立测试沙盒。** 如果仅靠反馈难以复现某条路线，再补充可重复回放的多人、多车场景。
-4. **准备重新上架。** 确定 PointTaken 的首发版本号，更新封面，验证全新安装和旧配置迁移，再发布新包。
-
-以上是计划，尚未确定发布时间。欢迎把想复现的路线发到 [Issues](https://github.com/AngelcoMilk/PointTaken/issues/new/choose)。
-
-<details>
-<summary><b>English</b> (click to expand)</summary>
-
-**PointTaken is the renamed and rewritten successor to [REPO_Active](https://thunderstore.io/c/repo/p/AngelcoMilk/REPO_Active/) by AngelcoMilk.** The original Git history lives in [AngelcoMilk/PointTaken](https://github.com/AngelcoMilk/PointTaken). These changes are in development. Downloads on the old listing still contain REPO_Active.
-
-### Upgrading
-
-Back up `BepInEx/config/angelcomilk.repo_active.cfg` and disable the old package or remove `REPO_Active.dll` before installing `PointTaken.dll`. Both use `angelcomilk.repo_active`. Enable only one per profile.
-
-Your auto activation, discovery and hotkey settings carry over. Old shortcuts keep the first supported key, falling back to `F3` if none is valid. The new planner setting defaults to `Classic`.
-
-### What changed
-
-- The planner saves the shortest walk back to spawn for last. If a teammate finishes that point early, it picks a new final stop from the remaining points.
-- Classic replans from your current position on each request. The hotkey and automatic requests share the same checks for busy stations, state transitions and pending confirmations.
-- By default, only points discovered by proximity can open. The host includes living teammates. Turning off full-map selection restores proximity-based discovery.
-- Optional `Adaptive` planning considers separate delivery routes, full-size and small carts, hand-carried items, nearby known valuables and progress. Several carts can contribute to one station.
-- Adaptive works with the hotkey alone. Its automatic requests run only in single player or on the host. If essential delivery data is missing, automatic requests pause and the hotkey can fall back to Classic. Return to `Mode = Classic` without changing the other settings.
-
-### Plans
-
-Test real multiplayer sessions, including teammates opening early, host death, split deliveries, surplus bags and level changes. Compare detours, wait times and unintended activations before adjusting Adaptive. If reports are hard to reproduce, build a separate scenario sandbox. Choose a release version, refresh the cover and check clean installs and upgrades before publishing the new listing.
-
-</details>
-
----
-
-## REPO_Active · 原项目记录 / Project history
-
-| 日期 / Date | 记录 / Milestone |
-| --- | --- |
-| 2026-05-12 | [Thunderstore · REPO_Active 5.2.5](https://thunderstore.io/c/repo/p/AngelcoMilk/REPO_Active/v/5.2.5/) · 旧包发布记录 / Original package |
-| 2026-05-12 | [GitHub · 32f2215](https://github.com/AngelcoMilk/PointTaken/tree/32f221599eadb763e7062bd283fc685b789f1942) · 重写前的仓库快照，清单版本为 `5.2.3` / Last source snapshot before the rewrite |
-| 2026-02-02 | [GitHub · 72a6af9](https://github.com/AngelcoMilk/PointTaken/commit/72a6af97a08203f1c5f24bf2d0d7ae2d2239c3a3) · REPO_Active 最初提交 / First commit |
-
-[旧包全部版本 / All legacy releases](https://thunderstore.io/c/repo/p/AngelcoMilk/REPO_Active/versions/)
+- 原 GitHub 仓库已原地更名为 [PointTaken](https://github.com/AngelcoMilk/PointTaken)，完整保留了原 REPO_Active 的提交历史；此前的 5.x 版本均属于旧版 REPO_Active，本版 `6.0.0` 为 PointTaken 的首个正式版本。
+- 联机时建议由房主端开启自动开点，客户端随时可按 `F3` 手动请求；团队规划仍属实验性功能，如遇到绕路或选点不理想的情况，欢迎到 [GitHub Issues](https://github.com/AngelcoMilk/PointTaken/issues) 反馈。

@@ -11,20 +11,21 @@ namespace REPO_Active.Game
         internal void SamplePlayers(GameDirector game)
         {
             _players.Clear();
+            var local = PlayerAvatar.instance;
+            if (GameAccess.CanDiscover(local))
+            {
+                _players.Add(local.transform.position);
+            }
+
             if (SemiFunc.IsMasterClientOrSingleplayer() && game.PlayerList != null)
             {
                 foreach (PlayerAvatar player in game.PlayerList)
                 {
-                    if (GameAccess.CanDiscover(player))
+                    if (player != local && GameAccess.CanDiscover(player))
                     {
                         _players.Add(player.transform.position);
                     }
                 }
-            }
-
-            if (_players.Count == 0 && GameAccess.CanDiscover(PlayerAvatar.instance))
-            {
-                _players.Add(PlayerAvatar.instance.transform.position);
             }
         }
 

@@ -83,7 +83,7 @@ namespace REPO_Active.Tests.Adaptive
         }
 
         [Test]
-        public void InsufficientNearbyItemDoesNotHideTheDistantCartAndReversalCancelsEta()
+        public void IncomingValueCombinesMovingLoadsAndDropsTheCartOnReversal()
         {
             var tracker = new DeliveryTracker();
             for (int i = 0; i <= 2; i++)
@@ -93,9 +93,9 @@ namespace REPO_Active.Tests.Adaptive
                     new Load(1, 7000, At(2, 30), LoadKind.Cart, cart: 32),
                     new Load(2, 100, At(6-i, 40), LoadKind.Carried, 7),
                     new Load(3, 4000, At(d, 40), LoadKind.Cart, 7, 33)));
-                if (i == 1) Assert.That(tracker.At(2).GapEta, Is.EqualTo(5.75).Within(.01));
+                if (i == 1) Assert.That(tracker.At(2).IncomingValue, Is.EqualTo(4100));
             }
-            Assert.That(tracker.At(2).GapEta, Is.EqualTo(double.PositiveInfinity));
+            Assert.That(tracker.At(2).IncomingValue, Is.EqualTo(100));
         }
 
         [Test]
@@ -167,19 +167,18 @@ namespace REPO_Active.Tests.Adaptive
         }
 
         [Test]
-        public void HeadApproachDefersButCannotStallForever()
+        public void AHeadEnRouteNeverDelaysOpening()
         {
             var plan = new AdaptivePlanner();
-            PlanningDecision result = default;
-            for (int t=0; t<=7; t++)
+            for (int t=0; t<=1; t++)
             {
                 var pos = At(t == 0 ? 5 : 1, 30);
                 var frame = Frame(t, pos, new Load(10, 11000, pos, t == 0 ? LoadKind.Carried : LoadKind.Loose,
                     t == 0 ? 7 : (int?)null), new Load(20, 0, At(t == 0 ? 8 : 6, 30), LoadKind.Head, 7));
-                result = Step(plan, frame);
-                if (t < 7) Assert.That(result.Action, Is.EqualTo(PlanningAction.Wait));
+                var result = Step(plan, frame);
+                Assert.That(result.Action, Is.EqualTo(PlanningAction.Activate));
+                Assert.That(result.Target, Is.EqualTo(2));
             }
-            Assert.That(result.Target, Is.EqualTo(2));
         }
     }
 }

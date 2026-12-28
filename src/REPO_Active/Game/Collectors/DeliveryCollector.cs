@@ -21,9 +21,6 @@ namespace REPO_Active.Game
         private readonly Dictionary<int, (Vector3 Position, Location Paths, double Radius)> _positions =
             new Dictionary<int, (Vector3, Location, double)>();
         private double _expires;
-        private double _possibleShortage = double.PositiveInfinity;
-        private double _nextCheck;
-        private bool _shortage;
 
         public DeliveryCollector(Action<string>? warn = null) => _warn = warn;
 
@@ -61,8 +58,7 @@ namespace REPO_Active.Game
             {
                 if (!item || !item.isActiveAndEnabled ||
                     !GameAccess.Inspect(item, out var body, out float value, out bool known)) continue;
-                var cart = CartFor(body);
-                int? handler = Handler(cart ?? body);
+                var cart = CartFor(body, out int? handler);
                 if (!known && !handler.HasValue && cart == null) continue;
                 var kind = cart != null ? (_smallCarts.Contains(cart.GetInstanceID()) ? LoadKind.SmallCart : LoadKind.Cart) :
                     handler.HasValue ? LoadKind.Carried : LoadKind.Loose;
@@ -73,7 +69,6 @@ namespace REPO_Active.Game
                     : Locate(map, id, item.transform.position, 55);
                 frame.Loads.Add(new Load(id, value, position, kind, handler, cart?.GetInstanceID()));
             }
-            frame.ConfirmedShortage = CheckSupply(round, director, map, goal, now);
             return frame;
         }
 
@@ -100,11 +95,14 @@ namespace REPO_Active.Game
             }
         }
 
-        private PhysGrabObject? CartFor(PhysGrabObject body)
+        private PhysGrabObject? CartFor(PhysGrabObject body, out int? handler)
         {
-            if (body && body.playerGrabbing.Count == 0 && _carts.TryGetValue(body.GetInstanceID(), out var cart))
-                return cart;
-            return null;
+            // 松手、死亡或掉线时抓取列表可能尚未清理。只有有效的手持者才覆盖推车归属。
+            handler = Handler(body);
+            if (handler.HasValue || !body || !_carts.TryGetValue(body.GetInstanceID(), out var cart))
+                return null;
+            handler = Handler(cart);
+            return cart;
         }
 
         private static int? Handler(PhysGrabObject? body)
@@ -139,9 +137,9 @@ namespace REPO_Active.Game
                 return;
             }
             if (head == null || !head || head.dead) return;
-            var carrier = CartFor(head) ?? head;
+            var carrier = CartFor(head, out int? handler) ?? head;
             var position = Locate(map, carrier.GetInstanceID(), carrier.transform.position, 55);
-            frame.Loads.Add(new Load(head.GetInstanceID(), 0, position, LoadKind.Head, Handler(carrier)));
+            frame.Loads.Add(new Load(head.GetInstanceID(), 0, position, LoadKind.Head, handler));
         }
 
         private Location Locate(ExtractionMap map, int id, Vector3 position, float radius)
@@ -154,28 +152,6 @@ namespace REPO_Active.Game
                 if (!p.Completed) result[p.Id] = map.Distance(position, p.Id, radius);
             _positions[id] = (position, result, radius);
             return result;
-        }
-
-        private bool CheckSupply(RoundDirector round, ValuableDirector director, ExtractionMap map,
-            int goal, double now)
-        {
-            // Only consider native soft-lock recovery after a sustained, verified global deficit.
-            // Unseen loot counts here, but is never exposed to the scoring algorithm.
-            if (!SemiFunc.IsMasterClientOrSingleplayer() || map.Busy || GameAccess.PendingSurplus(round) ||
-                director.valuableList.Count == 0 || !GameAccess.ConfirmsShortage(director.valuableList, goal))
-            {
-                _possibleShortage = double.PositiveInfinity;
-                _shortage = false;
-                return false;
-            }
-            _possibleShortage = Math.Min(now, _possibleShortage);
-            if (now - _possibleShortage >= 6 && now >= _nextCheck)
-            {
-                _nextCheck = now + 5;
-                _shortage = GameAccess.ConfirmsShortage(
-                    UnityEngine.Object.FindObjectsByType<ValuableObject>(FindObjectsSortMode.None), goal);
-            }
-            return _shortage;
         }
     }
 }

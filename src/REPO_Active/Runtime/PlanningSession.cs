@@ -11,16 +11,22 @@ namespace REPO_Active.Runtime
     {
         private const double Interval = .4;
         private readonly AdaptivePlanner _planner = new AdaptivePlanner();
+        private readonly ExtractionMap _map;
+        private readonly RoundDirector _round;
+        private readonly GameDirector _game;
         private readonly Action<string>? _warn;
         private IDeliverySource? _source;
-        private double _next;
         private bool _failed;
         private bool _available;
-        private double _sampled;
+        private double _sampled = double.NegativeInfinity;
         private PlanningDecision _decision;
 
-        public PlanningSession(Action<string>? warn, IDeliverySource? source = null)
+        public PlanningSession(ExtractionMap map, RoundDirector round, GameDirector game,
+            Action<string>? warn, IDeliverySource? source = null)
         {
+            _map = map;
+            _round = round;
+            _game = game;
             _warn = warn;
             _source = source;
         }
@@ -28,18 +34,17 @@ namespace REPO_Active.Runtime
         [MethodImpl(MethodImplOptions.NoInlining)]
         private IDeliverySource CreateSource() => new DeliveryCollector(_warn);
 
-        public void Sample(ExtractionMap map, RoundDirector round, GameDirector game, double now, bool manual)
+        public void Sample(double now, bool force = false)
         {
-            if (_failed || (!manual && now < _next && !map.Changed)) return;
-            _next = now + Interval;
+            if (_failed || (!force && now < _sampled + Interval && !_map.Changed)) return;
+            _sampled = now;
             try
             {
                 _source ??= CreateSource();
-                var frame = _source.Read(map, round, game, now);
+                var frame = _source.Read(_map, _round, _game, now);
                 _available = frame != null;
                 if (frame == null) return;
-                _planner.Observe(map.Points, frame);
-                _sampled = now;
+                _planner.Observe(_map.Points, frame);
             }
             catch (Exception ex)
             {
@@ -50,10 +55,10 @@ namespace REPO_Active.Runtime
         public PlanningDecision Plan(PlanningSnapshot map, PlanningContext context)
         {
             _decision = default;
+            // A request between regular samples needs current positions without delaying the click.
+            if (_sampled != context.Now) Sample(context.Now, force: true);
             if (_available && !_failed)
             {
-                // Automatic requests are evaluated only against a fresh observation.
-                if (!context.Manual && _sampled != context.Now) return new PlanningDecision(PlanningAction.Wait);
                 try
                 {
                     _decision = _planner.Plan(map, context);
@@ -65,8 +70,7 @@ namespace REPO_Active.Runtime
                 }
             }
 
-            return context.Manual ? ClassicPlanner.Instance.Plan(map, context)
-                : new PlanningDecision(PlanningAction.Unavailable);
+            return ClassicPlanner.Instance.Plan(map, context);
         }
 
         public void Requested(bool manual)
@@ -78,7 +82,7 @@ namespace REPO_Active.Runtime
         {
             _failed = true;
             _source = null;
-            _warn?.Invoke($"Adaptive planning paused. The hotkey uses Classic. {ex.GetType().Name}: {ex.Message}");
+            _warn?.Invoke($"Adaptive data unavailable. Using Classic for this level. {ex.GetType().Name}: {ex.Message}");
         }
     }
 }

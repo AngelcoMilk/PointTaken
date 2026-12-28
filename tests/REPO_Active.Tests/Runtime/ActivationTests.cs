@@ -22,14 +22,17 @@ namespace REPO_Active.Tests.Runtime
             NavMesh.Reset();
             RunManager.instance = new RunManager();
             MenuManager.instance = new MenuManager();
+            InputManager.instance = new InputManager();
             LevelGenerator.Instance = new LevelGenerator();
-            RoundDirector.instance = new RoundDirector();
+            // Most scenarios exercise the remaining route after the game's first delivery.
+            RoundDirector.instance = new RoundDirector { extractionPointsCompleted = 1 };
             GameDirector.instance = new GameDirector();
             PlayerAvatar.instance = new PlayerAvatar { spawnPosition = new Vector3(0) };
             Game.PlayerList.Add(Local);
             SemiFunc.InLevel = true;
             SemiFunc.Host = true;
             SemiFunc.InChat = false;
+            Input.Down = KeyCode.None;
             Time.timeScale = 1;
         }
 
@@ -110,12 +113,11 @@ namespace REPO_Active.Tests.Runtime
             var east = Add(3, 12);
             Local.transform.position = new Vector3(-10);
             Auto(0);
-            Auto(30);
             Assert.That(west.Clicks, Is.EqualTo(1));
             Local.transform.position = new Vector3(10);
-            Auto(31);
+            Auto(1);
             Assert.That(east.Clicks, Is.Zero);
-            Auto(32.1);
+            Auto(2.1);
             Assert.That(east.Clicks, Is.EqualTo(1));
             Assert.That(home.Clicks, Is.Zero);
         }
@@ -170,15 +172,12 @@ namespace REPO_Active.Tests.Runtime
         public void ManualAndAutomaticShareOnePendingRequestAndOnlyRetryWhenAllowed()
         {
             var point = Add(1, 1);
-            Auto(0);
-            Auto(29.7);
-            Assert.That(point.Clicks, Is.Zero);
-            Assert.That(Auto(30), Is.EqualTo(ActivationDecision.Request));
-            Assert.That(_runtime.Tick(30.05, true, true, true), Is.EqualTo(ActivationDecision.Pending));
-            Auto(31.9);
+            Assert.That(Auto(0), Is.EqualTo(ActivationDecision.Request));
+            Assert.That(_runtime.Tick(.05, true, true, true), Is.EqualTo(ActivationDecision.Pending));
+            Assert.That(Auto(1.9), Is.EqualTo(ActivationDecision.Pending));
             Assert.That(point.Clicks, Is.EqualTo(1));
-            Auto(32.2);
-            Assert.That(Auto(37), Is.EqualTo(ActivationDecision.Unconfirmed));
+            Assert.That(Auto(2.2), Is.EqualTo(ActivationDecision.Request));
+            Assert.That(Auto(7), Is.EqualTo(ActivationDecision.Unconfirmed));
             Assert.That(Auto(100), Is.EqualTo(ActivationDecision.None));
             Assert.That(point.Clicks, Is.EqualTo(2));
             _runtime.Tick(101, true, true, true);
@@ -207,18 +206,17 @@ namespace REPO_Active.Tests.Runtime
             var a = Add(1, 2);
             var b = Add(2, 1);
             Auto(0);
-            Auto(31);
             Assert.That(a.Clicks, Is.EqualTo(1));
             a.currentState = State.Success;
-            Auto(40);
+            Auto(1);
             a.currentState = State.Complete;
             b.isLocked = true;
-            Auto(41);
+            Auto(2);
             b.isLocked = false;
-            Auto(42);
-            Auto(42.25);
+            Auto(3);
+            Auto(3.25);
             Assert.That(b.Clicks, Is.Zero);
-            Auto(42.5);
+            Auto(3.5);
             Assert.That(b.Clicks, Is.EqualTo(1));
         }
 
@@ -260,14 +258,13 @@ namespace REPO_Active.Tests.Runtime
         {
             var point = Add(1, 4);
             NavMesh.Status = NavMeshPathStatus.PathPartial;
-            Auto(0);
-            Auto(30);
-            Auto(31);
-            Auto(32);
+            Assert.That(Auto(0), Is.EqualTo(ActivationDecision.NoPath));
+            Auto(1);
+            Auto(2);
             Assert.That(NavMesh.Calls, Is.EqualTo(1));
             Assert.That(point.Clicks, Is.Zero);
             NavMesh.Status = NavMeshPathStatus.PathComplete;
-            Auto(33);
+            Auto(3);
             Assert.That(point.Clicks, Is.EqualTo(1));
         }
 
@@ -306,6 +303,47 @@ namespace REPO_Active.Tests.Runtime
         }
 
         [Test]
+        public void ClassicClientWaitsForHostReplicationInsteadOfRacingAfterUnlock()
+        {
+            SemiFunc.Host = false;
+            var entrance = Add(1, 2);
+            var next = Add(2, 80);
+            entrance.currentState = State.Active;
+            Round.extractionPointActive = true;
+            Auto(0);
+            entrance.currentState = State.Complete;
+            Round.extractionPointActive = false;
+            Auto(.25);
+            Auto(.70);
+            Auto(.95);
+            Assert.That(next.Clicks, Is.Zero, "The host may already have activated this station.");
+            Round.extractionPointActive = true;
+            next.currentState = State.Active;
+            Auto(1.21);
+            Auto(3);
+            Assert.That(next.Clicks, Is.Zero);
+        }
+
+        [Test]
+        public void ClassicClientCanTakeOverAnIdleStationOrUseTheHotkeyImmediately()
+        {
+            SemiFunc.Host = false;
+            var next = Add(1, 80);
+            Auto(0);
+            Assert.That(Auto(.7), Is.EqualTo(ActivationDecision.None));
+            Assert.That(next.Clicks, Is.Zero);
+            Assert.That(Auto(1.05), Is.EqualTo(ActivationDecision.Request));
+            Assert.That(next.Clicks, Is.EqualTo(1));
+            next.currentState = State.Active;
+            Auto(1.3);
+            var last = Add(2, 2);
+            next.currentState = State.Complete;
+            Auto(1.55);
+            Assert.That(_runtime.Tick(1.6, true, true, true), Is.EqualTo(ActivationDecision.Request));
+            Assert.That(last.Clicks, Is.EqualTo(1));
+        }
+
+        [Test]
         public void ClientDiscoversOnlyLocallyAndCanStillRequestNativeActivation()
         {
             SemiFunc.Host = false;
@@ -319,6 +357,40 @@ namespace REPO_Active.Tests.Runtime
             _runtime.Tick(1, false, false, false);
             Local.transform.position = new Vector3(0);
             Press(2, false);
+            Assert.That(point.Clicks, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TurningOffFullMapKeepsOnlyStationsActuallyVisitedByTheTeam()
+        {
+            var home = Add(1, 5);
+            var explored = Add(2, 65);
+            var unseen = Add(3, 120);
+            var teammate = new PlayerAvatar();
+            teammate.transform.position = new Vector3(62);
+            Game.PlayerList.Add(teammate);
+            _runtime.Tick(0, false, false, true);
+            teammate.Destroyed = true;
+            Local.transform.position = new Vector3(185);
+            Assert.That(Press(1, false), Is.EqualTo(ActivationDecision.Request));
+            Assert.That(explored.Clicks, Is.EqualTo(1));
+            Assert.That(home.Clicks + unseen.Clicks, Is.Zero);
+            explored.currentState = State.Complete;
+            Assert.That(Press(2, false), Is.EqualTo(ActivationDecision.WaitingForDiscovery));
+            unseen.currentState = State.Complete;
+            Assert.That(Press(3, false), Is.EqualTo(ActivationDecision.Request));
+            Assert.That(home.Clicks, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void LocalPlayerCanDiscoverEvenIfOnlyOtherAvatarsAreRegistered()
+        {
+            Game.PlayerList.Clear();
+            var teammate = new PlayerAvatar();
+            teammate.transform.position = new Vector3(90);
+            Game.PlayerList.Add(teammate);
+            var point = Add(1, 18);
+            Assert.That(Press(0, false), Is.EqualTo(ActivationDecision.Request));
             Assert.That(point.Clicks, Is.EqualTo(1));
         }
 
@@ -355,7 +427,7 @@ namespace REPO_Active.Tests.Runtime
         }
 
         [Test]
-        public void ChangingRoundsClearsDiscoveryPendingRequestsAndTheAutomaticClock()
+        public void ChangingRoundsResetsDiscoveryPendingRequestsAndFirstStationProtection()
         {
             var old = Add(1, 3);
             Press(10, false);
@@ -363,12 +435,91 @@ namespace REPO_Active.Tests.Runtime
             RoundDirector.instance = new RoundDirector();
             LevelGenerator.Instance = new LevelGenerator();
             var current = Add(1, 50);
-            Press(10.1, false);
+            Assert.That(Press(10.1, false), Is.EqualTo(ActivationDecision.WaitingForFirstExtraction));
             Assert.That(current.Clicks, Is.Zero);
-            Auto(39, true);
+            Round.extractionPointsCompleted = 1;
+            Assert.That(Auto(10.4, false), Is.EqualTo(ActivationDecision.WaitingForDiscovery));
             Assert.That(current.Clicks, Is.Zero);
-            Auto(41, true);
+            Assert.That(Auto(10.7, true), Is.EqualTo(ActivationDecision.Request));
             Assert.That(current.Clicks, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void OpeningChatOrAMenuOnTheSameFrameConsumesTheHotkey()
+        {
+            var point = Add(1, 2);
+            InputManager.instance.Pressed = InputKey.Chat;
+            Press(1);
+            InputManager.instance.Pressed = InputKey.Menu;
+            Press(2);
+            Assert.That(point.Clicks, Is.Zero);
+            InputManager.instance.Pressed = null;
+            Press(3);
+            Assert.That(point.Clicks, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void RecordingAHotkeyDoesNotCountAsUsingIt()
+        {
+            var key = new ActivationHotkey(KeyCode.F3);
+            Input.Down = KeyCode.F3;
+            Assert.That(key.Pressed(KeyCode.F3, 0), Is.True);
+            Input.Down = KeyCode.G;
+            Assert.That(key.Pressed(KeyCode.G, 1), Is.False);
+            Assert.That(key.Pressed(KeyCode.G, 1.25), Is.False);
+            Input.Down = KeyCode.None;
+            Assert.That(key.Pressed(KeyCode.G, 1.5), Is.False);
+            Input.Down = KeyCode.F3;
+            Assert.That(key.Pressed(KeyCode.G, 2), Is.False);
+            Input.Down = KeyCode.G;
+            Assert.That(key.Pressed(KeyCode.G, 3), Is.True);
+            Assert.That(key.Pressed(KeyCode.None, 4), Is.False);
+            Input.Down = KeyCode.None;
+            Assert.That(key.Pressed(KeyCode.None, 5), Is.False);
+        }
+
+        [TestCase(MenuPage.PageState.Opening)]
+        [TestCase(MenuPage.PageState.Activating)]
+        [TestCase(MenuPage.PageState.Active)]
+        [TestCase(MenuPage.PageState.Closing)]
+        public void NoRequestWhileEditingSettingsInALiveMultiplayerRound(MenuPage.PageState state)
+        {
+            var point = Add(1, 3);
+            var pages = MenuManager.instance.allPages;
+            pages.Add(new MenuPage { Destroyed = true });
+            var settings = new MenuPage { currentPageState = state };
+            pages.Add(settings);
+            pages.Add(new MenuPage());
+            Assert.That(Auto(30), Is.EqualTo(ActivationDecision.MenuOpen));
+            Assert.That(_runtime.Tick(31, true, true, true), Is.EqualTo(ActivationDecision.MenuOpen));
+            pages.RemoveAt(2);
+            Assert.That(Auto(32), Is.EqualTo(ActivationDecision.MenuOpen));
+            Assert.That(point.Clicks, Is.Zero);
+            settings.currentPageState = MenuPage.PageState.Closed;
+            Assert.That(Auto(33), Is.EqualTo(ActivationDecision.Request));
+            Assert.That(point.Clicks, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void HostRecordsTeammateDiscoveryWhileEditingAndStillWaitsForConfirmation()
+        {
+            var point = Add(1, 80);
+            var teammate = new PlayerAvatar();
+            Game.PlayerList.Add(teammate);
+            Assert.That(Auto(30, false), Is.EqualTo(ActivationDecision.WaitingForDiscovery));
+            MenuManager.instance.allPages.Add(new MenuPage());
+            teammate.transform.position = new Vector3(80);
+            Auto(31, false);
+            teammate.transform.position = new Vector3(0);
+            Auto(32, false);
+            Assert.That(point.Clicks, Is.Zero);
+            MenuManager.instance.allPages.Clear();
+            Assert.That(Auto(33, false), Is.EqualTo(ActivationDecision.Request));
+            MenuManager.instance.allPages.Add(new MenuPage());
+            Auto(33.5, false);
+            MenuManager.instance.allPages.Clear();
+            Assert.That(Press(34, false), Is.EqualTo(ActivationDecision.Pending));
+            Assert.That(point.Clicks, Is.EqualTo(1));
         }
 
         [Test]
@@ -387,9 +538,9 @@ namespace REPO_Active.Tests.Runtime
             SemiFunc.InChat = true;
             Press(4);
             SemiFunc.InChat = false;
-            MenuManager.instance.Paused = true;
+            MenuManager.instance.allPages.Add(new MenuPage());
             Press(5);
-            MenuManager.instance.Paused = false;
+            MenuManager.instance.allPages.Clear();
             Time.timeScale = 0;
             Press(6);
             Assert.That(point.Clicks, Is.Zero);

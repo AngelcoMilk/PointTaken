@@ -44,7 +44,6 @@ namespace REPO_Active.Domain.Adaptive
         public readonly int LocalPlayer;
         public readonly int Goal;
         public readonly double Time;
-        public bool ConfirmedShortage;
 
         public DeliveryFrame(int localPlayer, int goal, double time)
         {

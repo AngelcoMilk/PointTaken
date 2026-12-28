@@ -65,6 +65,10 @@ namespace REPO_Active.Tests
             var points = new[] { Known(1), Known(2), Known(3) };
             Assert.That(RoutePlanner.Next(points, c, out var status), Is.Null);
             Assert.That(status, Is.EqualTo(RouteStatus.NoPath));
+            c.Home = i => i == 3 ? float.PositiveInfinity : i;
+            c.Start = i => i == 3 ? float.PositiveInfinity : i;
+            Assert.That(Next(c, points), Is.Null, "A path from another station still reaches point 3.");
+            c.Start = i => i;
             c.Home = i => i;
             c.Edge = (a, b) => b == 1 ? float.PositiveInfinity : 1;
             Assert.That(Next(c, points), Is.Null);

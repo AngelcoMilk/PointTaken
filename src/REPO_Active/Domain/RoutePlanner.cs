@@ -59,7 +59,10 @@ namespace REPO_Active.Domain
                 if (!RoutePlanner.Usable(distance))
                 {
                     Status = RouteStatus.NoPath;
-                    return;
+                    // 若某一站完全脱离导航网格，先规划其他站。下一次决策仍会重测它。
+                    if (!float.IsPositiveInfinity(distance) || !IsIsolated(Points[i].Id, costs)) return;
+                    Points.RemoveAt(i--);
+                    continue;
                 }
                 Home[i] = distance;
                 if (distance < Nearest)
@@ -71,6 +74,20 @@ namespace REPO_Active.Domain
             }
             for (int i = 0; i < Points.Count; i++)
                 if (CanStart(i)) Status = RouteStatus.Ready;
+        }
+
+        private bool IsIsolated(int id, IRouteCosts costs)
+        {
+            // 剩两站时必须保留返程点。超大地图仍保持线性查询量。
+            if (Points.Count <= 2 || Points.Count > RoutePlanner.ExactLimit) return false;
+            if (!float.IsPositiveInfinity(costs.FromPlayer(id))) return false;
+            foreach (var other in Points)
+            {
+                if (other.Id == id) continue;
+                if (!float.IsPositiveInfinity(costs.Between(id, other.Id)) ||
+                    !float.IsPositiveInfinity(costs.Between(other.Id, id))) return false;
+            }
+            return true;
         }
 
         internal bool CanStart(int i) => Points[i].Discovered &&

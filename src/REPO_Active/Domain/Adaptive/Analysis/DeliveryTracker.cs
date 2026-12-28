@@ -111,8 +111,7 @@ namespace REPO_Active.Domain.Adaptive
                 }
                 else if (moving)
                 {
-                    double eta = (distance - 2.5) / Math.Min(4, speed);
-                    zone.Incoming.Add((eta, item.Value));
+                    zone.IncomingValue += item.Value;
                 }
             }
             if (elapsed >= .1)

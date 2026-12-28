@@ -45,7 +45,7 @@ namespace REPO_Active.Runtime
                 _round = round;
                 _map = null;
                 _adaptive = null;
-                _controller = new ActivationController(now);
+                _controller = new ActivationController();
             }
 
             if (game.currentState != GameDirector.gameState.Main || Time.timeScale <= 0)
@@ -56,33 +56,39 @@ namespace REPO_Active.Runtime
             if (!GameAccess.TryGetPlayer(out Vector3 spawn, out Vector3 player))
             {
                 if (mode != PlanningMode.Adaptive || !automatic ||
-                    !GameAccess.TryObserveTeam(game, out spawn, out player)) return ActivationDecision.None;
+                    !GameAccess.TryObserveTeam(game, out spawn, out player)) return ActivationDecision.WaitingForPlayer;
                 manual = false;
             }
             _map ??= new ExtractionMap(spawn);
 
-            if (manual && (!SemiFunc.NoTextInputsActive() ||
-                (MenuManager.instance && MenuManager.instance.PageCheck(MenuPageIndex.Escape))))
-            {
-                manual = false;
-            }
+            // 联机菜单不暂停队友。继续观察发现、交货和确认，关闭菜单前不发请求。
+            bool menuOpen = GameAccess.MenuOpen();
+            manual = manual && !menuOpen && GameAccess.CanUseHotkey();
 
             _map.Refresh(round, game, player, discoverAll);
+            // 原版或队友开启第一站前，两种模式都不规划，也不缓存快捷键请求。
+            if (!_map.ExtractionStarted) return ActivationDecision.WaitingForFirstExtraction;
+
+            bool clientAuto = automatic && !SemiFunc.IsMasterClientOrSingleplayer();
+            bool hostOnly = clientAuto && mode == PlanningMode.Adaptive;
             if (mode == PlanningMode.Adaptive)
             {
-                _adaptive ??= new PlanningSession(_warn);
-                _adaptive.Sample(_map, round, game, now, manual);
-                automatic = automatic && SemiFunc.IsMasterClientOrSingleplayer();
+                _adaptive ??= new PlanningSession(_map, round, game, _warn);
+                _adaptive.Sample(now);
             }
             else
             {
                 _adaptive = null;
             }
 
-            var decision = _controller!.Tick(now, manual, automatic, _map, out int target,
-                _adaptive, allowRetry: _adaptive == null);
-            if (decision == ActivationDecision.Request && _map.Activate(round, target))
+            var decision = _controller!.Tick(now, manual, automatic && !hostOnly, _map, out int target,
+                _adaptive, allowRetry: _adaptive == null, requestsPaused: menuOpen, deferToHost: clientAuto);
+            if (hostOnly && !manual) return ActivationDecision.HostOnly;
+            if (decision == ActivationDecision.Request)
+            {
+                if (!_map.Activate(round, target)) return ActivationDecision.Busy;
                 _adaptive?.Requested(manual);
+            }
             return decision;
         }
 

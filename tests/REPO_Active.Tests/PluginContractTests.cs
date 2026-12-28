@@ -95,6 +95,7 @@ namespace REPO_Active.Tests
 
         [TestCase(typeof(ExtractionPoint.State), "ExtractionPoint/State")]
         [TestCase(typeof(GameDirector.gameState), "GameDirector/gameState")]
+        [TestCase(typeof(MenuPage.PageState), "MenuPage/PageState")]
         public void SimulatedStatesMatchTheInstalledGame(Type simulated, string name)
         {
             using var game = AssemblyDefinition.ReadAssembly(Path.Combine(Managed, "Assembly-CSharp.dll"));

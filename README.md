@@ -1,84 +1,116 @@
 # PointTaken
 
-**在 R.E.P.O. 里按 F3 远程开启下一个提取点，少走回头路，把离出生点最近的一站留到最后。**
-
-**Press F3 to activate the next extraction point remotely in R.E.P.O. PointTaken plans a short route and saves the point closest to spawn for last.**
-
-**开发中 / Unreleased** · [更新日志 / Changelog](https://github.com/AngelcoMilk/PointTaken/blob/main/CHANGELOG.md) · [问题反馈 / Issues](https://github.com/AngelcoMilk/PointTaken/issues) · [原项目 / Formerly REPO_Active](https://thunderstore.io/c/repo/p/AngelcoMilk/REPO_Active/)
-
----
-
 <details open>
 <summary><b>中文 / Chinese</b>（点击展开或收起）</summary>
 
-## 第一次使用
+<br>
 
-1. 照常探索地图。默认走到提取点 **20 米内**，PointTaken 就会记住它，之后离开也能远程开点。
-2. 准备交货时按 **F3**。模组会从你现在的位置规划路线，替你按下下一站的开关。货物仍要自己搬，金额、结算和奖励都由游戏处理。
-3. 等这一站结算完，再按一次 **F3**。如果队友先开了别的点，下一次会根据剩余点位重新规划。
+**适配 R.E.P.O. v0.5.4 的提取点规划与开点模组** —— 自动规划并开启下一站，把离出生点最近的一站留到最后
 
-> **只发现了家门口的点，按 F3 没反应？** 如果地图上还有其他未完成的点，模组会把唯一离家最近的点留到最后。继续探索，或将 `DiscoverAllPoints` 改为 `true`。想直接开眼前这个点，仍然可以用游戏原来的按钮。
+> **第一站照常由游戏开启**；从第二站开始，每当上一站结算并解锁，PointTaken 会从你当前位置重新算路，自动或在你按下 `F3` 时远程开启下一站，并把走回出生点最近的一站留到最后。
+>
+> 每次只开一站，只负责选点与替你按下开关。搬货、配额、结算与奖励完全由游戏原版处理，你随时也可以亲自去按任意提取点的按钮。
 
-## 怎么选下一站
+## 功能
 
-PointTaken 按关卡里的可行走路径估算路程。隔墙看着近的点，绕过去可能更远。每次只开一站，不在地图上画导航线。
+### 自动开点与快捷键
 
-比如还剩仓库、楼上和车旁三个提取点。车旁回出生点的路最短，就留着最后开。如果队友先在车旁交完货，模组会重新比较仓库和楼上的回程，把更近的那个留到最后。
+- **自动接手**：默认开启自动开点。首站由原版（或队友手动）开启，之后每站结算并解锁时自动选出下一站并远程开启
+- **随时手动**：自动模式下仍可随时按 `F3` 手动请求，也可在设置里关闭自动开点，改为纯快捷键控制
+- **防重触发**：提取点在使用、结算、锁定或等待确认期间不会重复发请求；打开菜单或聊天框时暂停响应
 
-| 规划模式 | 按下 F3 | 开启自动激活后 |
-| --- | --- | --- |
-| `Classic` 经典（默认） | 从当前位置选一条少绕路的路线，开启第一站 | 当前点结算完、游戏允许开点时，自动请求下一站 |
-| `Adaptive` 团队（实验性） | 优先考虑身边约 5 米内的点，其次是你正在送货的目标，再考虑全队路线 | 结合队员位置、搬运方向、货值和交货进度，通常等有人带着足够的货到场再开 |
+### 全图发现与近距探索
 
-两种模式都保留回程最近的一站。**自动激活与规划模式可以单独设置**。自动模式从关卡生成后约 30 秒开始尝试，期间也能用快捷键。已有提取点在使用、结算或等待游戏确认时，模组会先等。
+- **全图发现（默认开启）**：无需提前跑图，直接从全部剩余站点中规划下一站
+- **近距探索**：关闭全图发现后，走近提取点 **20 米**内即可发现它，之后走远也能远程开启；随时关回近距探索时，之前未走近过的站点不会被永久记为已发现
+- **末站保护**：近距探索下若只发现了保留的返程末站且场上还有其他未完成点，会先等你发现别的站再开；只剩最后一站时发现即可开启
 
-### 分头搬货时
+### 经典规划（默认）
 
-- `Adaptive` 会把同一站附近多辆大车、小车和手持货物的价值合在一起估算。假设这一站需要 10,000，一车 6,000、另一车 5,500，可以一起算。只留下一辆满载的车、所有人都走远时，通常会等人回来。
-- 两队在地图两端送货时，会分别估算各自的路程。钱袋按实际位置计算，队友的头颅快送到时可能会短暂等一下。模组不会替你搬运、结算或复活队友。
-- 在保留的最后一站旁边按 `F3`，`Adaptive` 会等，避免替你开到地图另一头。想恢复经典规划，只需把 `Mode` 改回 `Classic`。
+- **按真实路程算路**：从你当前位置按关卡实际可走路径（而非直线距离）比较全程路程，优先减少绕路，因此下一站有时会比身边的点更远
+- **保留最近返程站**：始终把走回出生点最近的剩余提取点留到最后
+- **队友抢开自动重排**：若队友提前完成了原定末站，下一次决策会自动从剩余站点里重新挑出回程最短的一站并重排路线
 
-## 安装与升级
+### 团队规划（实验性）
 
-- **从 [REPO_Active](https://thunderstore.io/c/repo/p/AngelcoMilk/REPO_Active/) 升级**时，先备份旧配置，停用或移除旧包。手动安装的玩家请检查是否还留有 `REPO_Active.dll`。两个版本共用插件标识，同一个配置档里只启用一个版本。
-- **模组管理器**用户可以用 r2modman 或 Thunderstore Mod Manager 导入打包好的 ZIP。下载了 GitHub 源码的玩家请先[编译并打包](https://github.com/AngelcoMilk/PointTaken/blob/main/RELEASE_CHECKLIST.md)。
-- **手动安装**需要 [BepInExPack](https://thunderstore.io/c/repo/p/BepInEx/BepInExPack/)（清单依赖 `5.4.2100`）。将 `PointTaken.dll` 放在 `BepInEx/plugins/PointTaken/` 下，启动一次游戏。
+- **面向多人分头搬货**：可在设置中切换为 `团队规划（实验性）`（英文界面为 `Adaptive`）
+- **结合团队与货物流向**：综合考虑队友位置、大车 / 小车 / 手持货物与钱袋的搬运方向和货值、本关进度，以及携带死亡头颅前往复活的动向，同样保留回程最短的一站
+- **手动就近优先**：按 `F3` 时优先考虑步行约 **5 米**内的站点，其次是你正在送货的目标；靠近保留的返程末站时会先等待，避免误开远点
 
-## 设置
+| 规划模式 | 选点方式 | 自动开点 |
+|:---|:---|:---|
+| **经典规划**（默认） | 按实际可走路径缩短全程，保留最近返程站 | 单人 / 房主 / 客户端 |
+| **团队规划（实验性）** | 结合队友动向、推车与手持货值、复活头颅与绕路预算 | 仅单人 / 房主 |
 
-配置文件沿用 `BepInEx/config/angelcomilk.repo_active.cfg`。退出游戏后编辑，保存并重新启动。以下是新安装的默认值，旧配置中已有的开关和按键会继续使用。
+## 游戏内设置
+
+配置界面由 [REPOConfig](https://thunderstore.io/c/repo/p/REPOModding/REPOConfig/) 提供，可在「语言 / Language」分组切换为英文（应用后重启游戏生效）：
+
+| 分组 | 设置项 | 说明 |
+|:---|:---|:---|
+| 玩法 | 规划模式 | 在 `经典规划` 与 `团队规划（实验性）` 间切换 |
+| 玩法 | 自动开点 | 首站后，每站结算并解锁时自动开启下一站 |
+| 玩法 | 全图发现 | 开启后全图选点；关闭后需走近至 20 米内发现 |
+| 快捷键 | 开启下一站 | 首站后随时手动开点；改键按 `Delete` 解绑为 `None` |
+| 语言 / Language | 配置语言 / Config Language | 切换 `中文` 或 `English`，重启游戏生效 |
+
+## 配置默认值
+
+> 全新安装默认值如下，完整配置见 `angelcomilk.repo_active.cfg`；从旧版 REPO_Active 迁移会保留已有设置
+
+| 配置项 | 默认值 |
+|:---|---:|
+| 规划模式 | `经典规划` |
+| 自动开点 | 开启（`true`） |
+| 全图发现 | 开启（`true`） |
+| 开启下一站 | `F3` |
+| 语言 | `中文` |
+
+## 安装
+
+**推荐（模组管理器）**：通过 Thunderstore Mod Manager / r2modman 安装，自动拉取以下三项依赖：
+
+- [BepInEx-BepInExPack-5.4.2305](https://thunderstore.io/c/repo/p/BepInEx/BepInExPack/)
+- [REPOModding-REPOConfig-1.4.0](https://thunderstore.io/c/repo/p/REPOModding/REPOConfig/)
+- [REPOModding-MenuLib-2.7.0](https://thunderstore.io/c/repo/p/REPOModding/MenuLib/)（REPOConfig 所需依赖，已装有该版本无需重复安装）
+
+**手动安装**：
+
+1. 安装或更新上述三项依赖
+2. 将 `PointTaken.dll` 放入 `BepInEx/plugins/PointTaken/`
+3. 启动游戏生成配置文件
+
+配置文件路径：`BepInEx/config/angelcomilk.repo_active.cfg`
+
+> **从旧版 REPO_Active 迁移**：旧版 [REPO_Active](https://thunderstore.io/c/repo/p/AngelcoMilk/REPO_Active/) 已弃用。切换前请先备份配置文件，再停用旧包或移除手动安装的 `REPO_Active.dll`。两者共用插件标识 `angelcomilk.repo_active`，**同一配置档只启用一个版本**；首次迁移旧配置时会自动在同目录生成 `.bak.*` 备份。
+
+## 联机说明
+
+> **建议由房主端安装并开启自动开点**；单边安装也可独立运行，实际是否开点由游戏原版决定。
+
+| 项目 | 房主 / 单人 | 客户端 |
+|:---|:---|:---|
+| 经典规划自动开点 | 支持（解锁后短暂延迟触发） | 支持（解锁后先等约 1 秒，优先接收房主同步） |
+| 团队规划自动开点 | 支持（房主倒地后仍可观察存活队友） | 不触发自动开点 |
+| 手动快捷键（`F3`） | 两种模式均可用 | 两种模式均可用 |
+| 近距发现（关闭全图时） | 统计所有存活队友 20 米内发现的站点 | 仅统计自己 20 米内发现的站点 |
+
+## 配置文件
+
+配置文件的分组与键名会随语言切换。如需手动修改，请退出游戏后编辑 `angelcomilk.repo_active.cfg` 并保存。以下为默认中文配置：
 
 ```ini
-[Planning]
-Mode = Classic
+[玩法]
+规划模式 = 经典规划
+自动开点 = true
+全图发现 = true
 
-[Auto]
-AutoActivate = false
+[快捷键]
+开启下一站 = F3
 
-[Discovery]
-DiscoverAllPoints = false
-
-[Keybinds]
-ActivateNearestKey = F3
+[语言 / Language]
+配置语言 / Config Language = 中文
 ```
-
-| 想要的玩法 | 修改项 |
-| --- | --- |
-| 保留探索，自己决定开点时机 | 保持默认设置 |
-| 从全图选下一站，不用事先走近 | `DiscoverAllPoints = true` |
-| 自动开点，仍可手动按键 | `AutoActivate = true` |
-| 只试试团队排序，仍然手动开点 | `Mode = Adaptive`，保留 `AutoActivate = false` |
-| 更换或关闭快捷键 | `ActivateNearestKey` 支持 `F1`–`F12`、`A`–`Z`、`Alpha0`–`Alpha9`、`Mouse3`–`Mouse5` 和 `None`（关闭） |
-
-`ActivateNearestKey` 沿用旧键名，实际激活的是规划的下一站。旧组合键只保留第一个受支持的按键。需要转换旧键时，模组会先尝试在同目录备份原文件。
-
-## 联机与排查
-
-- **建议由房主负责自动开点**。房主按全队存活玩家的位置记录发现，其他玩家只按自己的位置记录。`Adaptive` 自动开点仅在单人或房主端运行。客户端仍可按键请求，能否成功由游戏决定。
-- **按键无反应**时，先退出聊天或暂停菜单，确认角色存活、上一站已结算、还有已发现且能开启的点。暂时找不到可行走路线时，模组会等待。
-- **自动模式停了**时，可以等点位状态变化或按 `F3` 手动尝试。实验模式缺少必要的搬运数据时会暂停自动请求，手动按键可回退到经典规划。
-
-遇到绕路或开错点，欢迎在 [Issues](https://github.com/AngelcoMilk/PointTaken/issues/new/choose) 写下当时的位置、剩余提取点、队友动作和你希望开启的那一站。
 
 </details>
 
@@ -87,77 +119,113 @@ ActivateNearestKey = F3
 <details>
 <summary><b>English</b> (click to expand)</summary>
 
-## First run
+<br>
 
-1. Explore as usual. By default, PointTaken remembers extraction points you come within **20 metres** of. You can activate them after you leave.
-2. When you're ready to deliver, press **F3**. PointTaken plans from your current position and presses the next station's button for you. You still haul the loot. The game handles quotas, payouts and rewards.
-3. Once the station finishes, press **F3** again. If a teammate opened a different point, the next request uses the remaining points and your new position.
+**Extraction route planning and remote activation for R.E.P.O. v0.5.4** — open the next station automatically or on `F3`, saving the shortest walk home for last
 
-> **Found only the point by the truck and F3 does nothing?** If it's the only point with the shortest walk back to spawn, PointTaken saves it until the others are complete. Explore further or set `DiscoverAllPoints = true`. You can still use the station's own button to open it yourself.
+> **The game opens the first extraction point as usual.** After each payout unlocks, PointTaken plans from your current position and remotely opens the next station automatically or when you press `F3`, always reserving the closest station to spawn for last.
+>
+> PointTaken opens one station at a time by pressing its vanilla switch. Hauling, quotas, payouts, and rewards stay untouched, and you can still press any station's own button whenever you like.
 
-## How the next stop is chosen
+## Features
 
-PointTaken measures walking routes through the level. A point across a wall may take longer to reach than one down the hall. It opens one station at a time and doesn't draw a route on your map.
+### Auto Activation & Hotkey
 
-Say the warehouse, upstairs and truck-side points are still available. The truck-side point has the shortest walk home, so it stays last. If a teammate finishes it early, PointTaken compares the two remaining walks home and saves the shorter one.
+- **Automatic takeover**: Auto activation is on by default. Once the game (or your team) opens the first station, PointTaken automatically selects and opens the next station after each payout unlocks
+- **Manual anytime**: Press `F3` anytime even with auto activation enabled, or turn auto activation off for hotkey-only control
+- **Duplicate protection**: Waits while a station is active, settling, locked, or awaiting confirmation, and pauses while an in-game menu or chat box is open
 
-| Planner | Press F3 | With auto activation enabled |
-| --- | --- | --- |
-| `Classic` (default) | Open the first stop on a short route from your current position | Request the next stop once the previous station finishes and the game allows it |
-| `Adaptive` (experimental) | Prefer a point within about 5 m, then your delivery destination, then the team route | Consider player positions, cargo movement, value and progress. Usually wait until someone arrives with enough loot |
+### Full-Map & Proximity Discovery
 
-Both planners save a short walk home for last. **Auto activation is a separate setting.** It can start about 30 seconds after level generation. The hotkey still works during that delay. PointTaken waits while a station is in use, settling a payout or awaiting confirmation.
+- **Full-map discovery (on by default)**: Plans across all remaining stations right away without scouting first
+- **Proximity discovery**: Turn full-map discovery off to discover stations within **20 metres** for the rest of the level; turning full-map back off does not permanently mark unseen stations as discovered
+- **Final-stop guard**: In proximity mode, if you have only discovered the reserved final stop while other stations remain, PointTaken waits until you find another; once only one station is left, discovering it lets you open it
 
-### When the team splits up
+### Classic Planning (Default)
 
-- `Adaptive` adds up deliveries at the same station, including full-size carts, small carts and hand-carried loot. For a 10,000 goal, carts worth 6,000 and 5,500 can qualify together. A loaded cart left alone usually waits for a player to return.
-- Teams on opposite sides of the level get separate walking estimates. Money bags count where they actually are. The planner may wait briefly for a teammate's head to arrive. Players still handle transport, extraction and revivals.
-- Pressing `F3` next to the reserved final point in `Adaptive` can leave it waiting to avoid opening a distant station by mistake. Switch `Mode` back to `Classic` to return to route-based planning.
+- **Real walkable paths**: Plans from your current position using actual walkable routes rather than straight-line distance to minimize backtracking — so the next stop may be farther away than the nearest station
+- **Saves the shortest walk home**: Always reserves the remaining station closest to spawn for last
+- **Dynamic replanning**: If a teammate finishes the planned final stop early, the next decision picks the shortest remaining walk home as the new last stop and replans
 
-## Installation and upgrades
+### Team Planning (Experimental)
 
-- **Upgrading from [REPO_Active](https://thunderstore.io/c/repo/p/AngelcoMilk/REPO_Active/)?** Back up the config and disable or remove the old package first. Check for a leftover `REPO_Active.dll` if you installed manually. Both versions share a plugin ID. Keep only one enabled per profile.
-- **Mod manager** users can import the packaged ZIP into r2modman or Thunderstore Mod Manager. If you downloaded the GitHub source ZIP, [build the package first](https://github.com/AngelcoMilk/PointTaken/blob/main/RELEASE_CHECKLIST.md).
-- **Manual install** requires [BepInExPack](https://thunderstore.io/c/repo/p/BepInEx/BepInExPack/) (manifest dependency `5.4.2100`). Place `PointTaken.dll` in `BepInEx/plugins/PointTaken/` and launch the game once.
+- **Built for split-up crews**: Switch planning mode to `Adaptive` in the config when you want team-aware selection
+- **Follows team & cargo flow**: Weighs teammate positions, cart / small-cart / handheld loot and money bag movement and value, level progress, and dead heads carried for revival, while still saving the shortest walk home for last
+- **Smart manual targeting**: Pressing `F3` prioritizes a station within about **5 metres** of walking distance, then the station you are delivering toward; pressing `F3` beside the reserved final stop waits instead of opening a distant station by mistake
 
-## Settings
+| Planning Mode | How It Chooses | Auto Activation |
+|:---|:---|:---|
+| **Classic** (Default) | Shortest walkable total route, saving the closest return point | Singleplayer / Host / Client |
+| **Adaptive** (Experimental) | Teammate flow, cart/handheld cargo value, revival heads & detour budget | Singleplayer / Host only |
 
-The config stays at `BepInEx/config/angelcomilk.repo_active.cfg`. Close the game before editing, then save and restart. Existing settings carry over. A fresh install uses these defaults.
+## In-Game Settings
+
+Configuration is provided through [REPOConfig](https://thunderstore.io/c/repo/p/REPOModding/REPOConfig/). Switch to English in the "语言 / Language" group (apply and restart the game):
+
+| Group | Setting | Description |
+|:---|:---|:---|
+| Gameplay | `PlanningMode` | Switch between `Classic` and `Adaptive` |
+| Gameplay | `AutoActivate` | Automatically open the next station once it unlocks after the first extraction |
+| Gameplay | `DiscoverAllPoints` | Plan across the whole map, or turn off to require coming within 20 m to discover stations |
+| Keybinds | `ActivateNextPoint` | Manually request the next station; press `Delete` while rebinding to clear to `None` |
+| 语言 / Language | `配置语言 / Config Language` | Switch between `中文` and `English` (applies after restart) |
+
+## Default Values
+
+> Fresh-install defaults below — see `angelcomilk.repo_active.cfg` for the full file; migrating from legacy REPO_Active keeps your existing settings
+
+| Setting | Default |
+|:---|---:|
+| Planning mode | `Classic` |
+| Auto activation | On (`true`) |
+| Full-map discovery | On (`true`) |
+| Activate next point | `F3` |
+| Language | `中文` |
+
+## Installation
+
+**Recommended (Mod Manager)**: Install via Thunderstore Mod Manager / r2modman, which automatically installs these three dependencies:
+
+- [BepInEx-BepInExPack-5.4.2305](https://thunderstore.io/c/repo/p/BepInEx/BepInExPack/)
+- [REPOModding-REPOConfig-1.4.0](https://thunderstore.io/c/repo/p/REPOModding/REPOConfig/)
+- [REPOModding-MenuLib-2.7.0](https://thunderstore.io/c/repo/p/REPOModding/MenuLib/) (also required by REPOConfig — no need to install it twice if you already have that version)
+
+**Manual**:
+
+1. Install or update the three dependencies listed above
+2. Place `PointTaken.dll` in `BepInEx/plugins/PointTaken/`
+3. Launch the game to generate the config file
+
+Config file: `BepInEx/config/angelcomilk.repo_active.cfg`
+
+> **Migrating from REPO_Active**: [REPO_Active](https://thunderstore.io/c/repo/p/AngelcoMilk/REPO_Active/) is deprecated. Back up your config file first, then disable the old package or remove any manually installed `REPO_Active.dll`. Both share the plugin ID `angelcomilk.repo_active` — **enable only one per profile**. A `.bak.*` backup is created automatically on first legacy migration.
+
+## Multiplayer
+
+> **Recommended to let the host install and handle auto activation**; single-sided installs also work, and the game itself decides whether a request succeeds.
+
+| Behavior | Host / Singleplayer | Client |
+|:---|:---|:---|
+| `Classic` auto activation | Supported (fires shortly after unlock) | Supported (waits ~1 s after unlock so host sync arrives first) |
+| `Adaptive` auto activation | Supported (a dead host can keep observing surviving teammates) | Does not trigger auto activation |
+| Manual hotkey (`F3`) | Available in both modes | Available in both modes |
+| Proximity discovery (full-map off) | Tracks stations within 20 m of any living teammate | Tracks only your own discoveries within 20 m |
+
+## Configuration
+
+Config section and key names follow the selected language. To edit manually, close the game, update `angelcomilk.repo_active.cfg`, and save. The following is the default English layout:
 
 ```ini
-[Planning]
-Mode = Classic
-
-[Auto]
-AutoActivate = false
-
-[Discovery]
-DiscoverAllPoints = false
+[Gameplay]
+PlanningMode = Classic
+AutoActivate = true
+DiscoverAllPoints = true
 
 [Keybinds]
-ActivateNearestKey = F3
+ActivateNextPoint = F3
+
+[语言 / Language]
+配置语言 / Config Language = English
 ```
 
-| Goal | Setting |
-| --- | --- |
-| Explore and choose when to activate | Keep the defaults |
-| Allow any point without visiting first | `DiscoverAllPoints = true` |
-| Activate automatically and keep the hotkey | `AutoActivate = true` |
-| Try team planning with manual activation | `Mode = Adaptive` with `AutoActivate = false` |
-| Change or disable the hotkey | `ActivateNearestKey` accepts `F1`–`F12`, `A`–`Z`, `Alpha0`–`Alpha9`, `Mouse3`–`Mouse5` or `None` (off) |
-
-`ActivateNearestKey` is the original config name. It activates the next planned stop, which can be farther away. Old shortcuts keep the first supported key. Before converting legacy bindings, PointTaken attempts to back up the original file in the same folder.
-
-## Multiplayer and troubleshooting
-
-- **Let the host handle auto activation** to avoid competing requests. The host tracks discoveries for the living team. Clients track only their own discoveries. `Adaptive` auto activation runs only in single player or on the host. Clients can still press the hotkey. The game decides whether to accept the request.
-- **Hotkey not responding?** Close chat and the pause menu. Check that you're alive, the last station has finished and an eligible point has been discovered. PointTaken waits if it can't find a walkable route.
-- **Auto activation stopped?** Wait for a point to change state or press `F3` to try manually. If essential delivery data is unavailable, `Adaptive` pauses automatic requests and can fall back to `Classic` for the hotkey.
-
-Found a detour or an unexpected choice? [Report it](https://github.com/AngelcoMilk/PointTaken/issues/new/choose) with your position, remaining points, teammate actions and the station you expected.
-
 </details>
-
----
-
-**AngelcoMilk · 天使棉** · [技术说明 / Architecture](https://github.com/AngelcoMilk/PointTaken/blob/main/TECHNICAL_NOTES.md) · [构建与发布 / Maintenance](https://github.com/AngelcoMilk/PointTaken/blob/main/RELEASE_CHECKLIST.md)

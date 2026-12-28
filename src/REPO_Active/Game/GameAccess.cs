@@ -21,9 +21,36 @@ namespace REPO_Active.Game
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool ExtractionStarted(RoundDirector director) =>
+            director.extractionPointActive || director.extractionPointsCompleted > 0;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool Blocked(RoundDirector director)
         {
             return director.extractionPointActive || director.allExtractionPointsCompleted;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool MenuOpen()
+        {
+            // 菜单管理器会跨场景保留，进入关卡后列表中可能还有已销毁的存档页。
+            // 使用 Unity 的对象存活检查，保留对实际显示的 MenuLib 弹窗和过渡动画的保护。
+            var menu = MenuManager.instance;
+            if (!menu) return false;
+            foreach (var page in menu.allPages)
+            {
+                if (!page || !page.isActiveAndEnabled) continue;
+                if (page.currentPageState != MenuPage.PageState.Closed &&
+                    page.currentPageState != MenuPage.PageState.Inactive) return true;
+            }
+            return false;
+        }
+
+        internal static bool CanUseHotkey()
+        {
+            // 按下聊天或菜单键的当帧，游戏可能还没创建输入框或菜单页。
+            return SemiFunc.NoTextInputsActive() && InputManager.instance &&
+                !SemiFunc.InputDown(InputKey.Chat) && !SemiFunc.InputDown(InputKey.Menu);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

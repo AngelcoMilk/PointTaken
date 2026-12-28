@@ -54,18 +54,13 @@ namespace REPO_Active.Domain.Adaptive
             }
 
             if (options.Points.Count > TeamRoutes.MaxPoints)
-            {
-                var classic = ClassicPlanner.Instance.Plan(map, context);
-                if (classic.Action != PlanningAction.Activate || context.Manual || frame.ConfirmedShortage ||
-                    ActivationPolicy.CanActivate(_delivery.At(classic.Target), context.Now)) return classic;
-                return new PlanningDecision(PlanningAction.Wait);
-            }
+                return new PlanningDecision(PlanningAction.Unavailable);
 
             var routes = new TeamRoutes(options, map.Costs, _delivery);
             _minimum = routes.Minimum;
-            if (double.IsPositiveInfinity(_minimum)) return new PlanningDecision(PlanningAction.NoPath);
+            if (double.IsPositiveInfinity(_minimum)) return new PlanningDecision(PlanningAction.Unavailable);
             double budget = _budget.Available(_minimum);
-            double oldest = 0, soonestCost = double.PositiveInfinity;
+            double oldest = 0;
             var choices = new List<Choice>();
             for (int i = 0; i < options.Points.Count; i++)
             {
@@ -73,32 +68,23 @@ namespace REPO_Active.Domain.Adaptive
                 if (double.IsInfinity(extra) || !context.Manual && extra > budget + .0001) continue;
                 int point = options.Points[i].Id;
                 var zone = _delivery.At(point);
-                bool ready = ActivationPolicy.CanActivate(zone, context.Now);
-                if (!context.Manual && !frame.ConfirmedShortage && !ready)
-                {
-                    if (zone.GapEta > 0 && zone.GapEta <= ActivationPolicy.SupplySeconds)
-                        soonestCost = Math.Min(soonestCost, extra);
-                    continue;
-                }
-
-                double age = ready ? Math.Max(0, context.Now - zone.ReadySince) : 0;
+                // 交货、推车和救援只影响排序。能否发请求由两种规划共用的调度器决定。
+                double age = zone.Ready ? Math.Max(0, context.Now - zone.ReadySince) : 0;
                 oldest = Math.Max(oldest, age);
                 double score = Evaluate(map, options, i, extra, age, frame, zone);
                 if (double.IsNaN(score) || double.IsInfinity(score))
                     throw new InvalidOperationException("The experimental scoring model returned an invalid score.");
-                choices.Add(new Choice(point, score, extra, age, zone.Delivered >= frame.Goal));
+                choices.Add(new Choice(point, score, extra, age, zone.Ready));
             }
 
             var selected = Select(choices, oldest, context.Manual);
             if (!selected.HasValue)
             {
                 _preferred = null;
-                return new PlanningDecision(PlanningAction.Wait);
+                return new PlanningDecision(PlanningAction.Unavailable);
             }
             var best = selected.Value;
             _preferred = best.Point;
-            if (!context.Manual && best.Extra > soonestCost + .01 && best.Age < ActivationPolicy.SupplySeconds)
-                return new PlanningDecision(PlanningAction.Wait);
             return PlanningDecision.Open(best.Point, best.Extra);
         }
 
@@ -150,14 +136,14 @@ namespace REPO_Active.Domain.Adaptive
         {
             public readonly int Point;
             public readonly double Score, Extra, Age;
-            public readonly bool Funded;
-            public Choice(int point, double score, double extra, double age, bool funded)
+            public readonly bool Ready;
+            public Choice(int point, double score, double extra, double age, bool ready)
             {
                 Point = point;
                 Score = score;
                 Extra = extra;
                 Age = age;
-                Funded = funded;
+                Ready = ready;
             }
         }
 
@@ -168,11 +154,11 @@ namespace REPO_Active.Domain.Adaptive
             {
                 if (!manual && oldest - c.Age >= ActivationPolicy.MaxQueueDifference) continue;
                 if (c.Point == _preferred) held = c;
-                if (!best.HasValue || (c.Funded && !best.Value.Funded) ||
-                    (c.Funded == best.Value.Funded && c.Score > best.Value.Score))
+                if (!best.HasValue || (c.Ready && !best.Value.Ready) ||
+                    (c.Ready == best.Value.Ready && c.Score > best.Value.Score))
                     best = c;
             }
-            if (!manual && held.HasValue && best.HasValue && held.Value.Funded == best.Value.Funded &&
+            if (!manual && held.HasValue && best.HasValue && held.Value.Ready == best.Value.Ready &&
                 best.Value.Score - held.Value.Score <= ActivationPolicy.SwitchMargin) return held;
             return best;
         }

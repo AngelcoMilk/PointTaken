@@ -1,10 +1,12 @@
 {
   "name": "PointTaken",
-  "version_number": "5.2.3",
+  "version_number": "6.0.0",
   "website_url": "https://github.com/AngelcoMilk/PointTaken",
-  "description": "Activate R.E.P.O. extraction points remotely with F3 or turn on auto activation. Plans a short route and saves the point closest to spawn for last. Optional team planning. Formerly REPO_Active.",
+  "description": "Activate R.E.P.O. extraction points automatically or press F3 to open the next one. Plans a short route and saves the point closest to spawn for last. Optional team planning. Formerly REPO_Active.",
   "dependencies": [
-    "BepInEx-BepInExPack-5.4.2100"
+    "BepInEx-BepInExPack-5.4.2305",
+    "REPOModding-REPOConfig-1.4.0",
+    "REPOModding-MenuLib-2.7.0"
   ],
   "author": "AngelcoMilk"
 }

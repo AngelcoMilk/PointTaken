@@ -14,23 +14,25 @@ namespace REPO_Active.Domain
     {
         None,
         Request,
+        WaitingForPlayer,
+        WaitingForFirstExtraction,
+        HostOnly,
+        MenuOpen,
         Busy,
         Pending,
         WaitingForDiscovery,
         NoPath,
-        Unconfirmed,
-        Unavailable
+        Unconfirmed
     }
 
     internal sealed class ActivationController
     {
-        private const double ReadyDelay = 30;
         private const double UnlockDelay = 0.35;
+        private const double ClientUnlockDelay = 1.0;
         private const double ConfirmationTimeout = 2;
         private const double PathRetryDelay = 3;
         private const int MaxAutomaticAttempts = 2;
 
-        private readonly double _readyAt;
         private double _resumeAt;
         private double _waitingUntil;
         private double _retryAt;
@@ -39,14 +41,10 @@ namespace REPO_Active.Domain
         private bool _automatic;
         private IExtractionPlanner? _planner;
 
-        internal ActivationController(double generatedAt)
-        {
-            _readyAt = generatedAt + ReadyDelay;
-        }
-
         // 原生 OnClick 在客户端可能仅发送请求，等待游戏确认前禁止重复开点。
         internal ActivationDecision Tick(double now, bool manual, bool automatic, IExtractionMap map,
-            out int target, IExtractionPlanner? planner = null, bool allowRetry = true)
+            out int target, IExtractionPlanner? planner = null, bool allowRetry = true, bool requestsPaused = false,
+            bool deferToHost = false)
         {
             planner ??= ClassicPlanner.Instance;
             target = default;
@@ -59,9 +57,10 @@ namespace REPO_Active.Domain
                 _retryAt = 0;
             }
 
-            if (unlocked || completed)
+            // 房主的开点广播可能晚于解锁到达。客机自动模式先等同步，手动按键仍可立即请求。
+            if (unlocked || completed || (deferToHost && automatic && !_automatic))
             {
-                _resumeAt = now + UnlockDelay;
+                _resumeAt = now + (deferToHost ? ClientUnlockDelay : UnlockDelay);
             }
             if (map.Busy || completed)
             {
@@ -70,6 +69,10 @@ namespace REPO_Active.Domain
 
             _wasBusy = map.Busy;
             _automatic = automatic;
+            if (requestsPaused)
+            {
+                return ActivationDecision.MenuOpen;
+            }
             if (map.Busy)
             {
                 return ActivationDecision.Busy;
@@ -81,7 +84,7 @@ namespace REPO_Active.Domain
 
             if (!manual)
             {
-                if (!automatic || now < _readyAt || now < _resumeAt || now < _retryAt)
+                if (!automatic || now < _resumeAt || now < _retryAt)
                 {
                     return ActivationDecision.None;
                 }
@@ -102,12 +105,10 @@ namespace REPO_Active.Domain
                 case PlanningAction.NoCandidate:
                     _retryAt = double.PositiveInfinity;
                     return ActivationDecision.WaitingForDiscovery;
-                case PlanningAction.Unavailable:
-                    return ActivationDecision.Unavailable;
                 case PlanningAction.Activate:
                     break;
                 default:
-                    // 运输和停留时间会变化，等待时必须继续采样，不能挂起到地图变化。
+                    // 手动选中保留的返程点时，不能擅自改点。
                     return ActivationDecision.None;
             }
 

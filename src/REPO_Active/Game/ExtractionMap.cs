@@ -37,6 +37,7 @@ namespace REPO_Active.Game
         }
 
         public IReadOnlyList<PointStatus> Points => _snapshot;
+        internal bool ExtractionStarted { get; private set; }
         public bool Busy { get; private set; }
         public bool Changed { get; private set; }
         public bool CompletedThisTick { get; private set; }
@@ -50,11 +51,11 @@ namespace REPO_Active.Game
             _snapshot.Clear();
             Changed = false;
             CompletedThisTick = false;
+            // 首站交给原版。锁定、初始化和待确认的状态切换都不代表已经开过点。
+            ExtractionStarted |= GameAccess.ExtractionStarted(round);
             Busy = GameAccess.Blocked(round);
-            if (!discoverAll)
-            {
-                _discovery.SamplePlayers(game);
-            }
+            // 全图发现只影响当前可选范围，切回探索时仍须保留本关实际走访记录。
+            _discovery.SamplePlayers(game);
 
             // 原版 Start 已把所有提取点登记在 RoundDirector，无需扫描场景或拦截生命周期。
             foreach (GameObject obj in GameAccess.Points(round))
@@ -91,12 +92,13 @@ namespace REPO_Active.Game
 
                 PointPhase phase = GameAccess.Phase(entry.Point);
                 Busy |= phase == PointPhase.Busy;
-                if (!discoverAll && !entry.Discovered && _discovery.InRange(position))
+                if (!entry.Discovered && _discovery.InRange(position))
                 {
                     entry.Discovered = true;
                 }
                 bool visible = discoverAll || entry.Discovered;
                 bool completed = phase == PointPhase.Complete;
+                ExtractionStarted |= completed;
                 CompletedThisTick |= known && !entry.Completed && completed;
                 Changed |= entry.Completed != completed || (!completed && entry.Visible != visible);
                 entry.Visible = visible;

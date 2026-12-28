@@ -12,9 +12,6 @@ namespace REPO_Active.Game
             round.extractionPointsFetched && round.extractionPoints > 0 ? round.haulGoal / round.extractionPoints : 0;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool PendingSurplus(RoundDirector round) => round.extractionPointSurplus > 0;
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
         internal static List<PhysGrabObject> Bodies(RoundDirector round) => round.physGrabObjects;
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -38,20 +35,6 @@ namespace REPO_Active.Game
             value = item.dollarValueCurrent;
             return item.dollarValueSet && !item.committedToExtraction && (!body || !body.dead) &&
                 value > 0 && value < float.PositiveInfinity;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool ConfirmsShortage(IEnumerable<ValuableObject> items, int goal)
-        {
-            double sum = 0;
-            foreach (var item in items)
-            {
-                if (!item || item.physGrabObject && item.physGrabObject.dead) continue;
-                if (!item.dollarValueSet || item.committedToExtraction || !(item.dollarValueCurrent >= 0)) return false;
-                sum += item.dollarValueCurrent;
-                if (sum >= goal) return false;
-            }
-            return true;
         }
     }
 }
